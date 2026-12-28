@@ -3,8 +3,10 @@ Shader "Beach Prototype/Water"
     Properties
     {
         _DeepColor ("Deep Water", Color) = (0.046, 0.42, 0.57, 1)
+        _ReefColor ("Reef Water", Color) = (0.14, 0.65, 0.67, 1)
         _ShallowColor ("Shallows", Color) = (0.31, 0.84, 0.70, 1)
         _FoamColor ("Foam", Color) = (0.92, 0.99, 0.90, 1)
+        _SunDirection ("Sun Direction", Vector) = (0, 0.6, 0.8, 0)
     }
 
     SubShader
@@ -17,7 +19,7 @@ Shader "Beach Prototype/Water"
             Cull Off
 
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
@@ -26,8 +28,10 @@ Shader "Beach Prototype/Water"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _DeepColor;
+                half4 _ReefColor;
                 half4 _ShallowColor;
                 half4 _FoamColor;
+                float4 _SunDirection;
             CBUFFER_END
 
             struct Attributes
@@ -41,6 +45,7 @@ Shader "Beach Prototype/Water"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float shore : TEXCOORD1;
+                float depth : TEXCOORD2;
             };
 
             Varyings Vert(Attributes input)
@@ -48,11 +53,13 @@ Shader "Beach Prototype/Water"
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(input.positionOS);
                 // Restrict displacement to the densely tessellated shallows.
-                float waveFade = 1.0 - smoothstep(1.05, 1.42, input.uv.x);
-                output.positionWS.y += sin(dot(output.positionWS.xz, float2(0.47, 0.28))
-                    - _Time.y * 1.6) * waveFade * 0.046;
+                float waveFade = 1.0 - smoothstep(1.10, 1.55, input.uv.x);
+                float2 xz = output.positionWS.xz;
+                output.positionWS.y += (sin(dot(xz, float2(0.56, 0.42)) - _Time.y * 1.35) * 0.052
+                    + sin(dot(xz, float2(-0.31, 1.13)) + _Time.y * 0.93) * 0.025) * waveFade;
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.shore = input.uv.x;
+                output.depth = input.uv.y;
                 return output;
             }
 
@@ -60,22 +67,42 @@ Shader "Beach Prototype/Water"
             {
                 float2 xz = input.positionWS.xz;
                 float time = _Time.y;
-                half deep = smoothstep(1.0, 1.55, input.shore);
-                half3 water = lerp(_ShallowColor.rgb, _DeepColor.rgb, deep);
+                float depth = input.depth + input.positionWS.y;
+                half reef = smoothstep(0.05, 1.15, depth);
+                half deep = smoothstep(1.03, 1.62, input.shore);
+                half3 water = lerp(_ShallowColor.rgb, _ReefColor.rgb, reef);
+                water = lerp(water, _DeepColor.rgb, deep);
 
-                float swell = sin(dot(xz, float2(0.72, 0.35)) - time * 1.35);
-                float ripple = sin(dot(xz, float2(-0.49, 1.8)) + time * 1.15 + swell * 1.2);
-                float distanceToCamera = distance(xz, GetCameraPositionWS().xz);
-                half rippleFade = 1.0 - smoothstep(25.0, 105.0, distanceToCamera);
-                water *= 1.0 + (swell * 0.047 + ripple * 0.027) * rippleFade;
-                water = lerp(water, _FoamColor.rgb,
-                    smoothstep(0.86, 1.35, ripple * 0.75 + swell * 0.65) * 0.1 * rippleFade);
+                float2 longWave = float2(0.64, 0.35);
+                float2 shortWave = float2(-0.72, 1.61);
+                float swell, swellSlope, ripple, rippleSlope;
+                sincos(dot(xz, longWave) - time * 1.28, swell, swellSlope);
+                sincos(dot(xz, shortWave) + time * 1.10 + swell * 0.69, ripple, rippleSlope);
+                float3 toCamera = GetCameraPositionWS() - input.positionWS;
+                float cameraDistance = length(toCamera);
+                half detail = 1.0 - smoothstep(16.0, 108.0, cameraDistance);
+                float2 slope = (longWave * swellSlope * 0.105 + shortWave * rippleSlope * 0.056) * detail;
+                float3 normal = normalize(float3(-slope.x, 1.0, -slope.y));
+                float3 view = toCamera / max(cameraDistance, 0.01);
+                half grazing = 1.0 - saturate(dot(normal, view));
+                half sheen = grazing * grazing * grazing;
+                half sunlit = saturate(dot(normal, _SunDirection.xyz));
+                water *= 0.94 + sunlit * 0.10 + (swell * 0.055 + ripple * 0.037) * detail;
+                water = lerp(water, _ReefColor.rgb, sheen * 0.15);
+                float3 halfDirection = normalize(_SunDirection.xyz + view);
+                half spark = pow(saturate(dot(normal, halfDirection)), 46.0) * detail;
+                half crest = smoothstep(0.95, 1.50, swell * 0.94 + ripple * 0.64) * detail;
+                water = lerp(water, _FoamColor.rgb, spark * 0.28 + crest * 0.14);
 
-                float breaker = 1.012 + 0.009 * sin(time * 1.7 + xz.x * 0.24 + xz.y * 0.18);
-                float foamDistance = abs(input.shore - breaker);
-                float foamWidth = max(fwidth(input.shore), 0.0015);
-                half foam = 1.0 - smoothstep(0.002, 0.008 + foamWidth, foamDistance);
-                water = lerp(water, _FoamColor.rgb, foam * (0.45 + 0.33 * swell * ripple));
+                float weave = sin(dot(xz, float2(2.4, -1.9)) + time * 0.63 + ripple);
+                half wash = 1.0 - smoothstep(0.02, 0.24, abs(depth));
+                float breakDepth = 0.21 + swell * 0.085 + weave * 0.026;
+                float band = abs(depth - breakDepth);
+                float aa = min(fwidth(depth), 0.085);
+                half breaker = (1.0 - smoothstep(0.024, 0.071 + aa, band))
+                    * smoothstep(-0.55, 0.55, ripple + weave * 0.58);
+                half foam = saturate((wash * (0.25 + 0.20 * weave) + breaker * 0.76) * detail);
+                water = lerp(water, _FoamColor.rgb, foam);
                 return half4(BlendDistanceFog(water, input.positionCS), 1.0);
             }
             ENDHLSL

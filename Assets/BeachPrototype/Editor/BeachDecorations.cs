@@ -25,10 +25,13 @@ namespace BeachPrototype.Editor
                 new Vector2(-16f, 4f), new Vector2(-19f, 10f), new Vector2(-11f, 11f),
                 new Vector2(6f, 12f), new Vector2(12f, 15f), new Vector2(1f, 15f)
             };
-            foreach (Vector2 position in palmPositions)
+            for (int palmIndex = 0; palmIndex < palmPositions.Length; palmIndex++)
             {
+                Vector2 position = palmPositions[palmIndex];
                 Vector3 ground = OnIsland(position.x, position.y);
-                AddPalm(random, ground - Vector3.up * 0.10f, trunks, leaves, leafShadows, root);
+                Vector3 stemBase = ground - Vector3.up * 0.10f;
+                BuildPalm(new Random(28473 + palmIndex), stemBase, trunks, leaves, leafShadows);
+                AddPalmCollider(stemBase, root);
                 for (int tuft = 0; tuft < 5; tuft++)
                 {
                     Vector3 offset = Direction(Range(random, 0f, 2f * Mathf.PI))
@@ -75,36 +78,52 @@ namespace BeachPrototype.Editor
             }
         }
 
-        private static void AddPalm(Random random, Vector3 ground, FacetedMesh trunks,
-            FacetedMesh leaves, FacetedMesh leafShadows, Transform parent)
+        private static void BuildPalm(Random random, Vector3 ground, FacetedMesh trunks,
+            FacetedMesh leaves, FacetedMesh leafShadows)
         {
             float height = Range(random, 4.3f, 6.7f);
             Vector3 lean = Direction(Range(random, 0f, 2f * Mathf.PI)) * Range(random, 0.75f, 1.9f);
             float twist = Range(random, 0f, Mathf.PI);
-            const int trunkSides = 7;
-            const int trunkRings = 9;
+            const int trunkSides = 9;
+            const int trunkRings = 18;
             var rings = new Vector3[trunkRings + 1, trunkSides];
             for (int ring = 0; ring <= trunkRings; ring++)
             {
                 float t = ring / (float)trunkRings;
                 Vector3 center = ground + Vector3.up * (t * height) + lean * (t * t);
-                float radius = Mathf.Lerp(0.26f, 0.115f, t) + (ring % 2 == 0 ? 0.018f : 0f);
+                float radius = Mathf.Lerp(0.23f, 0.12f, t) + 0.07f * Mathf.Exp(-10f * t)
+                    + (ring % 3 == 0 ? 0.012f : 0f);
                 for (int side = 0; side < trunkSides; side++)
                     rings[ring, side] = center + Direction(twist + side * (2f * Mathf.PI / trunkSides)) * radius;
             }
-            JoinRings(rings, trunks);
+            for (int ring = 1; ring <= trunkRings; ring++)
+            {
+                float bottom = (ring - 1) * (height / trunkRings) * 3.2f;
+                float top = ring * (height / trunkRings) * 3.2f;
+                for (int side = 0; side < trunkSides; side++)
+                {
+                    int next = (side + 1) % trunkSides;
+                    float u = side / (float)trunkSides;
+                    float nextU = (side + 1f) / trunkSides;
+                    trunks.Quad(rings[ring - 1, side], rings[ring, side],
+                        rings[ring, next], rings[ring - 1, next],
+                        new Vector2(u, bottom), new Vector2(u, top),
+                        new Vector2(nextU, top), new Vector2(nextU, bottom));
+                }
+            }
 
             Vector3 crown = ground + Vector3.up * height + lean;
-            const int frondCount = 11;
-            const int frondSegments = 16;
+            const int frondCount = 13;
+            const int frondSegments = 18;
             for (int frond = 0; frond < frondCount; frond++)
             {
                 Vector3 forward = Direction(twist + frond * (2.40f + Range(random, -0.07f, 0.07f)));
                 Vector3 side = Vector3.Cross(Vector3.up, forward);
-                float length = Range(random, 1.9f, 3.3f);
-                float width = Range(random, 0.34f, 0.53f);
-                float tipHeight = frond < 7 ? Range(random, -1.35f, -0.45f) : Range(random, -0.16f, 0.38f);
-                float arch = Range(random, 0.48f, 0.85f);
+                bool lowerFrond = frond < 8;
+                float length = lowerFrond ? Range(random, 2.45f, 3.28f) : Range(random, 1.55f, 2.50f);
+                float width = Range(random, 0.41f, 0.58f);
+                float tipHeight = lowerFrond ? Range(random, -1.58f, -0.72f) : Range(random, 0.10f, 0.85f);
+                float arch = Range(random, 0.65f, 1.02f);
                 Vector3 previousRidge = crown;
                 Vector3 previousLeft = crown;
                 Vector3 previousRight = crown;
@@ -114,19 +133,32 @@ namespace BeachPrototype.Editor
                     Vector3 ridge = crown + forward * (length * t)
                         + Vector3.up * (arch * Mathf.Sin(Mathf.PI * t) + tipHeight * t);
                     float edge = segment == frondSegments ? 0f
-                        : Mathf.Sin(Mathf.PI * t) * (1.14f - 0.25f * t) * width
-                        * (segment % 2 == 0 ? 0.47f : 1f);
-                    Vector3 backward = forward * (edge * 0.53f);
-                    Vector3 left = ridge - side * edge - Vector3.up * (edge * 0.42f) - backward;
-                    Vector3 right = ridge + side * edge - Vector3.up * (edge * 0.50f) - backward;
-                    leaves.Quad(previousRidge, previousLeft, left, ridge);
-                    leafShadows.Quad(previousRight, previousRidge, ridge, right);
+                        : Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.8f) * (1.18f - 0.36f * t) * width;
+                    float leftEdge = edge * (segment % 2 == 0 ? 0.43f : 1f);
+                    float rightEdge = edge * (segment % 2 == 0 ? 1f : 0.48f);
+                    Vector3 left = ridge - side * leftEdge - Vector3.up * (leftEdge * 0.40f)
+                        + forward * (leftEdge * 0.63f);
+                    Vector3 right = ridge + side * rightEdge - Vector3.up * (rightEdge * 0.48f)
+                        + forward * (rightEdge * 0.58f);
+                    float previousT = (segment - 1f) / frondSegments;
+                    var previousRidgeUv = new Vector2(previousT, 0f);
+                    var previousEdgeUv = new Vector2(previousT, 1f);
+                    var ridgeUv = new Vector2(t, 0f);
+                    var edgeUv = new Vector2(t, 1f);
+                    leaves.Quad(previousRidge, previousLeft, left, ridge,
+                        previousRidgeUv, previousEdgeUv, edgeUv, ridgeUv);
+                    leafShadows.Quad(previousRight, previousRidge, ridge, right,
+                        previousEdgeUv, previousRidgeUv, ridgeUv, edgeUv);
                     previousRidge = ridge;
                     previousLeft = left;
                     previousRight = right;
                 }
             }
 
+        }
+
+        private static void AddPalmCollider(Vector3 ground, Transform parent)
+        {
             var stem = new GameObject("Palm Collision");
             stem.transform.SetParent(parent, false);
             stem.transform.position = ground + Vector3.up * 1.35f;
@@ -206,8 +238,10 @@ namespace BeachPrototype.Editor
         {
             private readonly List<Vector3> vertices = new List<Vector3>();
             private readonly List<int> indices = new List<int>();
+            private readonly List<Vector2> uv = new List<Vector2>();
 
-            public void Triangle(Vector3 a, Vector3 b, Vector3 c)
+            public void Triangle(Vector3 a, Vector3 b, Vector3 c,
+                Vector2 uvA = default, Vector2 uvB = default, Vector2 uvC = default)
             {
                 if (Vector3.Cross(b - a, c - a).sqrMagnitude < 0.00000001f)
                     return;
@@ -217,21 +251,32 @@ namespace BeachPrototype.Editor
                 vertices.Add(a);
                 vertices.Add(b);
                 vertices.Add(c);
+                uv.Add(uvA);
+                uv.Add(uvB);
+                uv.Add(uvC);
             }
 
-            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+                Vector2 uvA = default, Vector2 uvB = default, Vector2 uvC = default, Vector2 uvD = default)
             {
-                Triangle(a, b, c);
-                Triangle(a, c, d);
+                Triangle(a, b, c, uvA, uvB, uvC);
+                Triangle(a, c, d, uvA, uvC, uvD);
             }
 
             public Mesh ToMesh(string name)
             {
                 var mesh = new Mesh { name = name };
+                WriteTo(mesh);
+                return mesh;
+            }
+
+            public void WriteTo(Mesh mesh)
+            {
+                mesh.Clear(false);
                 mesh.SetVertices(vertices);
+                mesh.SetUVs(0, uv);
                 mesh.SetTriangles(indices, 0);
                 mesh.RecalculateNormals();
-                return mesh;
             }
         }
     }

@@ -40,29 +40,34 @@ Shader "Beach Prototype/Sky"
                 return output;
             }
 
-            float Cloud(float3 direction, float3 center)
+            float Cloud(float3 direction, float3 center, float width, float height)
             {
                 float2 offset = float2(dot(direction, float3(center.z, 0, -center.x)),
                     direction.y - center.y);
-                float2 body = (offset + float2(0, 0.014)) * float2(6.6, 23.0);
-                float2 crown = (offset - float2(0.026, 0.027)) * float2(12.0, 18.0);
-                float shape = min(dot(body, body), dot(crown, crown));
-                return (1.0 - smoothstep(0.65, 1.05, shape))
+                offset *= float2(width, height);
+                float2 body = (offset + float2(0.014, 0.014)) * float2(6.6, 28.0);
+                float2 crown = (offset - float2(0.014, 0.026)) * float2(12.0, 22.0);
+                float2 tuft = (offset + float2(0.052, -0.003)) * float2(17.0, 26.0);
+                float shape = min(min(dot(body, body), dot(crown, crown)), dot(tuft, tuft));
+                return (1.0 - smoothstep(0.60, 1.25, shape))
                     * smoothstep(0.65, 0.9, dot(direction, center));
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 direction = normalize(input.direction);
-                half3 sky = lerp(_Horizon.rgb, _Zenith.rgb, smoothstep(0.0, 0.72, direction.y));
+                half3 sky = lerp(_Horizon.rgb, _Zenith.rgb, smoothstep(0.0, 0.63, direction.y));
                 float sun = dot(direction, _SunDirection.xyz);
                 sky = lerp(sky, half3(1.0, 0.82, 0.58), smoothstep(0.90, 1.0, sun) * 0.28);
                 sky = lerp(sky, half3(1.0, 0.97, 0.78), smoothstep(0.9992, 0.99965, sun));
 
-                float clouds = max(Cloud(direction, float3(-0.54, 0.26, 0.80)),
-                    Cloud(direction, float3(0.34, 0.17, 0.925)));
-                clouds = max(clouds, Cloud(direction, float3(0.79, 0.34, -0.51)));
-                return half4(lerp(sky, half3(0.92, 0.96, 0.94), clouds * 0.55), 1.0);
+                float clouds = max(Cloud(direction, float3(-0.54, 0.26, 0.80), 0.85, 1.0),
+                    Cloud(direction, float3(0.34, 0.17, 0.925), 1.15, 1.38));
+                clouds = max(clouds, Cloud(direction, float3(0.79, 0.29, -0.53), 0.77, 1.07));
+                clouds = max(clouds, Cloud(direction, float3(0.95, 0.14, 0.26), 0.85, 1.62) * 0.53);
+                half3 cloudColor = lerp(half3(0.70, 0.79, 0.83), half3(0.99, 0.95, 0.85),
+                    smoothstep(0.07, 0.36, direction.y));
+                return half4(lerp(sky, cloudColor, clouds * 0.72), 1.0);
             }
             ENDHLSL
         }

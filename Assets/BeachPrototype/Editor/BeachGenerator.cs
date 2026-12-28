@@ -47,7 +47,7 @@ namespace BeachPrototype.Editor
 
             Mesh sand = CreateRadialMesh("Island surface", terrainRings, true);
             AssetDatabase.CreateAsset(sand, assetPath);
-            Material sandMaterial = CreateSandMaterial(simpleLit, assetPath);
+            Material sandMaterial = SaveMaterial("Dry and wet sand", FindShader("Universal Render Pipeline/Lit"), assetPath);
             GameObject terrain = CreateSurface("Sand Island", sand, sandMaterial);
             terrain.AddComponent<MeshCollider>().sharedMesh = sand;
 
@@ -65,6 +65,7 @@ namespace BeachPrototype.Editor
 
             CreateEnvironment(sky, assetPath);
             CreateDecorations(simpleLit, assetPath);
+            ApplySurfaceAppearance(scene, assetPath);
             GameObject player = CreatePlayer();
 
             AssetDatabase.SaveAssets();
@@ -99,10 +100,15 @@ namespace BeachPrototype.Editor
                 - 11.5f * Mathf.Max(0f, radius - 1f);
         }
 
+        private static void IslandCoordinates(float x, float z, out float radius, out float angle)
+        {
+            angle = Mathf.Atan2(z / AxisZ, x / AxisX);
+            radius = new Vector2(x / AxisX, z / AxisZ).magnitude / ShoreShape(angle);
+        }
+
         private static Vector3 OnIsland(float x, float z)
         {
-            float angle = Mathf.Atan2(z / AxisZ, x / AxisX);
-            float radius = new Vector2(x / AxisX, z / AxisZ).magnitude / ShoreShape(angle);
+            IslandCoordinates(x, z, out float radius, out float angle);
             return new Vector3(x, SandHeight(radius, angle), z);
         }
 
@@ -149,64 +155,16 @@ namespace BeachPrototype.Editor
             if (!terrain)
             {
                 Bounds bounds = mesh.bounds;
-                bounds.Expand(Vector3.up * 0.1f);
+                bounds.Expand(Vector3.up * 0.24f);
                 mesh.bounds = bounds;
             }
             return mesh;
         }
 
-        private static Material CreateSandMaterial(Shader shader, string assetPath)
-        {
-            var texture = new Texture2D(128, 1, TextureFormat.RGBA32, false)
-            {
-                name = "Sand color ramp",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-            var ramp = new Gradient();
-            ramp.SetKeys(new[]
-            {
-                new GradientColorKey(Rgb(219, 180, 118), 0f),
-                new GradientColorKey(Rgb(244, 211, 153), 0.42f),
-                new GradientColorKey(Rgb(248, 224, 172), 0.79f),
-                new GradientColorKey(Rgb(205, 176, 125), 0.997f)
-            }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
-            for (int pixel = 0; pixel < texture.width; pixel++)
-                texture.SetPixel(pixel, 0, ramp.Evaluate((pixel + 0.5f) / texture.width));
-            texture.Apply(false);
-            AssetDatabase.AddObjectToAsset(texture, assetPath);
-
-            Material material = CreateMatte("Dry and wet sand", shader, Color.white, assetPath);
-            material.SetTexture("_BaseMap", texture);
-            return material;
-        }
-
         private static void CreateEnvironment(Shader skyShader, string assetPath)
         {
             var sun = new GameObject("Warm Daylight").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(43f, 144f, 0f);
-            sun.color = Rgb(255, 232, 198);
-            sun.intensity = 1.22f;
-            sun.shadows = LightShadows.Hard;
-            sun.shadowBias = 0.17f;
-
-            Color horizon = Rgb(182, 224, 229);
             Material sky = SaveMaterial("Tropical sky", skyShader, assetPath);
-            sky.SetColor("_Horizon", horizon);
-            sky.SetVector("_SunDirection", -sun.transform.forward);
-            RenderSettings.sun = sun;
-            RenderSettings.skybox = sky;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Rgb(149, 183, 199);
-            RenderSettings.ambientEquatorColor = Rgb(165, 161, 133);
-            RenderSettings.ambientGroundColor = Rgb(120, 99, 77);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = horizon;
-            RenderSettings.fogStartDistance = 36f;
-            RenderSettings.fogEndDistance = 214f;
-
             var volume = new GameObject("Beach Rendering").AddComponent<Volume>();
             volume.isGlobal = true;
             volume.priority = 10f;
@@ -214,10 +172,9 @@ namespace BeachPrototype.Editor
             profile.name = "Beach rendering profile";
             AssetDatabase.AddObjectToAsset(profile, assetPath);
             var ambientOcclusion = profile.Add<ScreenSpaceAmbientOcclusionVolumeOverride>(true);
-            ambientOcclusion.name = "Disable screen-space ambient occlusion";
-            ambientOcclusion.intensity = 0f;
             AssetDatabase.AddObjectToAsset(ambientOcclusion, assetPath);
             volume.sharedProfile = profile;
+            ConfigureEnvironment(sun, sky, ambientOcclusion);
         }
 
         private static GameObject CreatePlayer()
