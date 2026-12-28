@@ -18,11 +18,11 @@ namespace BeachPrototype.Editor
         private const int LitterSectors = 8;
         private const int ItemsPerSector = 25;
 
-        private enum LitterKind { Bottle, Can, Cup, Carton, Bag, Wrapper, Tray, Cap }
+        private enum LitterKind { Bottle, Can, Cup, Carton, Bag, Wrapper, Tray, Cap, GlassBottle }
 
         private enum LitterColor
         {
-            Turquoise, Silver, Red, Cream, Brown, Green, White, Violet, Gold, Blue, Dark
+            Turquoise, Silver, Red, Cream, Brown, Green, White, Violet, Gold, Blue, Dark, Amber
         }
 
         private static readonly Color32[] LitterPalette =
@@ -32,7 +32,7 @@ namespace BeachPrototype.Editor
             new Color32(149, 109, 70, 255), new Color32(96, 142, 71, 255),
             new Color32(215, 220, 213, 255), new Color32(137, 83, 145, 255),
             new Color32(217, 159, 58, 255), new Color32(57, 108, 166, 255),
-            new Color32(65, 66, 65, 255)
+            new Color32(65, 66, 65, 255), new Color32(174, 91, 28, 255)
         };
 
         [MenuItem(LitterMenuPath, true)]
@@ -60,6 +60,16 @@ namespace BeachPrototype.Editor
         private static void BuildBeachLitter(Scene scene, string assetPath, Shader shader)
         {
             MeshCollider sand = FindRoot(scene, "Sand Island").GetComponent<MeshCollider>();
+            GameObject player = FindRoot(scene, "First Person Player");
+            Camera camera = player.GetComponentInChildren<Camera>();
+            if (camera == null)
+                throw new InvalidOperationException("The generated beach has no player camera.");
+            Vector3 spawn = player.transform.position;
+            Vector3 localSpawn = sand.transform.InverseTransformPoint(spawn);
+            IslandCoordinates(localSpawn.x, localSpawn.z, out _, out float spawnAngle);
+            int spawnSector = Mathf.FloorToInt(Mathf.Repeat(spawnAngle, 2f * Mathf.PI)
+                * LitterSectors / (2f * Mathf.PI));
+            int adjacentSector = (spawnSector + LitterSectors - 1) % LitterSectors;
             var decor = FindRoot(scene, "Island Vegetation and Rocks").GetComponentsInChildren<Collider>();
             var root = scene.GetRootGameObjects().FirstOrDefault(candidate => candidate.name == LitterRootName);
             UnityEngine.Object mainAsset = AssetDatabase.LoadMainAssetAtPath(assetPath);
@@ -83,34 +93,69 @@ namespace BeachPrototype.Editor
 
             Physics.SyncTransforms();
             var occupied = new List<Vector3>(LitterSectors * ItemsPerSector);
+            var placements = new List<(Vector3 position, Quaternion rotation, float scale, LitterKind kind, int sector)>();
             var random = new Random(75321);
-            var kinds = (LitterKind[])Enum.GetValues(typeof(LitterKind));
+            var kinds = new[]
+            {
+                LitterKind.Bottle, LitterKind.Can, LitterKind.Cup, LitterKind.Carton,
+                LitterKind.Bag, LitterKind.Wrapper, LitterKind.Tray, LitterKind.Cap
+            };
             Mesh[] templates = kinds.Select(CreateLitterTemplate).ToArray();
+            Mesh glassTemplate = CreateLitterTemplate(LitterKind.GlassBottle);
             var batches = new Mesh[LitterSectors];
-            int[] counts = new int[kinds.Length];
             try
             {
                 for (int sector = 0; sector < LitterSectors; sector++)
                 {
-                    var instances = new CombineInstance[ItemsPerSector];
-                    for (int item = 0; item < instances.Length; item++)
+                    var positions = new (Vector3 position, Quaternion rotation, float scale, LitterKind kind)[ItemsPerSector];
+                    for (int item = 0; item < ItemsPerSector; item++)
                     {
                         int templateIndex = (sector * ItemsPerSector + item) % templates.Length;
                         RaycastHit ground = FindLitterGround(sand, decor, occupied, sector, item, random);
                         Quaternion rotation = Quaternion.FromToRotation(Vector3.up, ground.normal)
                             * Quaternion.AngleAxis(Range(random, 0f, 360f), Vector3.up);
                         float scale = Range(random, 0.78f, 1.28f);
-                        instances[item] = new CombineInstance
-                        {
-                            mesh = templates[templateIndex],
-                            transform = Matrix4x4.TRS(ground.point + ground.normal * 0.009f,
-                                rotation, Vector3.one * scale)
-                        };
+
+                        positions[item] = (ground.point + ground.normal * 0.009f, rotation, scale, kinds[templateIndex]);
                         occupied.Add(ground.point);
-                        counts[templateIndex]++;
+                    }
+
+                    var selected = new HashSet<int>();
+                    int glassIndex = -1;
+                    if (sector == spawnSector || sector == adjacentSector)
+                    {
+                        int[] byDistance = Enumerable.Range(0, ItemsPerSector)
+                            .OrderBy(item => (positions[item].position - spawn).sqrMagnitude).ToArray();
+                        glassIndex = byDistance.First(item => positions[item].kind == LitterKind.Bottle);
+                        selected.Add(glassIndex);
+                        selected.UnionWith(byDistance.Where(item => item != glassIndex
+                            && GetRuntimeResource(positions[item].kind) == BeachResource.PlasticWaste).Take(3));
+                        selected.Add(byDistance.First(item => !selected.Contains(item)));
+                    }
+                    else
+                    {
+                        for (int item = 0; item < ItemsPerSector; item += 5)
+                            selected.Add(item);
+                    }
+
+                    var instances = new List<CombineInstance>(ItemsPerSector - selected.Count);
+                    for (int item = 0; item < positions.Length; item++)
+                    {
+                        var placement = positions[item];
+                        if (selected.Contains(item))
+                        {
+                            placements.Add((placement.position, placement.rotation, placement.scale,
+                                item == glassIndex ? LitterKind.GlassBottle : placement.kind, sector));
+                            continue;
+                        }
+                        instances.Add(new CombineInstance
+                        {
+                            mesh = templates[(int)placement.kind],
+                            transform = Matrix4x4.TRS(placement.position, placement.rotation, Vector3.one * placement.scale)
+                        });
                     }
                     var batch = new Mesh { name = LitterSectorName(sector) };
-                    batch.CombineMeshes(instances, true, true);
+                    batch.CombineMeshes(instances.ToArray(), true, true);
                     batches[sector] = batch;
                 }
 
@@ -120,18 +165,8 @@ namespace BeachPrototype.Editor
                     material.SetColor("_SpecColor", Color.black);
                     material.SetFloat("_Smoothness", 0f);
                     AssetDatabase.CreateAsset(material, assetPath);
-                    var palette = new Texture2D(LitterPalette.Length, 1, TextureFormat.RGBA32, false)
-                    {
-                        name = "Litter color palette",
-                        filterMode = FilterMode.Point,
-                        wrapMode = TextureWrapMode.Clamp
-                    };
-                    palette.SetPixels32(LitterPalette);
-                    palette.Apply(false);
-                    AssetDatabase.AddObjectToAsset(palette, assetPath);
-                    material.SetTexture("_BaseMap", palette);
-                    EditorUtility.SetDirty(material);
                 }
+                UpdateLitterPalette(material, assetPath);
 
                 if (root == null)
                 {
@@ -150,7 +185,7 @@ namespace BeachPrototype.Editor
                             EditorUtility.CopySerialized(batches[i], target);
                             EditorUtility.SetDirty(target);
                         }
-                        CreateSurface(target.name, target, material, root.transform);
+                        sectors[i] = CreateSurface(target.name, target, material, root.transform);
                     }
                 }
                 else
@@ -163,16 +198,138 @@ namespace BeachPrototype.Editor
                     }
                 }
 
-                Debug.Log($"Placed {occupied.Count} beach litter items in {LitterSectors} meshes ("
-                    + string.Join(", ", kinds.Select(kind => $"{kind}: {counts[(int)kind]}")) + ").", root);
+                CreateInteractiveLitterObjects(sectors, placements, assetPath, material, templates, glassTemplate);
+                BeachLitterCollector collector = player.GetComponent<BeachLitterCollector>();
+                if (collector == null)
+                    collector = player.AddComponent<BeachLitterCollector>();
+                var serialized = new SerializedObject(collector);
+                serialized.FindProperty("viewCamera").objectReferenceValue = camera;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+
+                string interactiveCounts = string.Join(", ", placements.GroupBy(p => GetRuntimeResource(p.kind))
+                    .OrderBy(group => group.Key).Select(group => $"{group.Key}: {group.Count()}"));
+                Debug.Log($"Placed {occupied.Count} beach litter items: {occupied.Count - placements.Count} decorative, "
+                    + $"{placements.Count} interactive ({interactiveCounts}).", root);
             }
             finally
             {
                 foreach (Mesh mesh in templates)
-                    UnityEngine.Object.DestroyImmediate(mesh);
+                    if (mesh != null && !AssetDatabase.Contains(mesh))
+                        UnityEngine.Object.DestroyImmediate(mesh);
+                if (glassTemplate != null && !AssetDatabase.Contains(glassTemplate))
+                    UnityEngine.Object.DestroyImmediate(glassTemplate);
                 foreach (Mesh mesh in batches)
                     if (mesh != null && !AssetDatabase.Contains(mesh))
                         UnityEngine.Object.DestroyImmediate(mesh);
+            }
+        }
+
+        private static void UpdateLitterPalette(Material material, string assetPath)
+        {
+            Texture2D palette = material.GetTexture("_BaseMap") as Texture2D;
+            if (palette == null || AssetDatabase.GetAssetPath(palette) != assetPath)
+            {
+                palette = new Texture2D(LitterPalette.Length, 1, TextureFormat.RGBA32, false)
+                {
+                    name = "Litter color palette",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+                AssetDatabase.AddObjectToAsset(palette, assetPath);
+                material.SetTexture("_BaseMap", palette);
+                EditorUtility.SetDirty(material);
+            }
+            else if (palette.width != LitterPalette.Length && !palette.Reinitialize(LitterPalette.Length, 1))
+            {
+                throw new InvalidOperationException("Could not expand the generated litter palette.");
+            }
+            palette.SetPixels32(LitterPalette);
+            palette.Apply(false);
+            EditorUtility.SetDirty(palette);
+        }
+
+        private static void CreateInteractiveLitterObjects(GameObject[] sectors,
+            List<(Vector3 position, Quaternion rotation, float scale, LitterKind kind, int sector)> placements,
+            string assetPath, Material material, Mesh[] templates, Mesh glassTemplate)
+        {
+            var storedMeshes = AssetDatabase.LoadAllAssetsAtPath(assetPath).OfType<Mesh>().ToArray();
+            var kindMeshes = new Dictionary<LitterKind, Mesh>();
+            for (int kindIndex = 0; kindIndex < templates.Length; kindIndex++)
+            {
+                LitterKind kind = (LitterKind)kindIndex;
+                kindMeshes[kind] = GetInteractiveMesh(assetPath, storedMeshes, kind.ToString(), templates[kindIndex]);
+            }
+            kindMeshes[LitterKind.GlassBottle] = GetInteractiveMesh(assetPath, storedMeshes,
+                LitterKind.GlassBottle.ToString(), glassTemplate);
+
+            int[] next = new int[sectors.Length];
+            foreach (var placement in placements)
+            {
+                Transform sector = sectors[placement.sector].transform;
+                Transform interactiveRoot = sector.Find("Interactive Litter");
+                if (interactiveRoot == null)
+                {
+                    interactiveRoot = new GameObject("Interactive Litter").transform;
+                    interactiveRoot.SetParent(sector, false);
+                }
+
+                int index = ++next[placement.sector];
+                string name = $"Pickup {index:00}";
+                Transform node = interactiveRoot.Find(name);
+                Mesh mesh = kindMeshes[placement.kind];
+                GameObject instance = node == null ? CreateSurface(name, mesh, material, interactiveRoot) : node.gameObject;
+                if (node != null && !instance.TryGetComponent<BeachInteractiveLitter>(out _))
+                    throw new InvalidOperationException("The generated pickup name is occupied: " + name);
+                instance.transform.SetPositionAndRotation(placement.position, placement.rotation);
+                instance.transform.localScale = Vector3.one * placement.scale;
+                instance.GetComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = instance.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+
+                BeachInteractiveLitter litter = instance.GetComponent<BeachInteractiveLitter>();
+                if (litter == null)
+                    litter = instance.AddComponent<BeachInteractiveLitter>();
+                BoxCollider collider = instance.GetComponent<BoxCollider>();
+                collider.isTrigger = true;
+                collider.center = mesh.bounds.center;
+                collider.size = Vector3.Max(mesh.bounds.size + Vector3.one * 0.025f,
+                    new Vector3(0.09f, 0.06f, 0.09f));
+                litter.Configure(GetRuntimeResource(placement.kind));
+            }
+        }
+
+        private static Mesh GetInteractiveMesh(string assetPath, Mesh[] storedMeshes,
+            string meshName, Mesh source)
+        {
+            Mesh target = storedMeshes.FirstOrDefault(mesh => mesh.name == meshName);
+            if (target != null)
+            {
+                EditorUtility.CopySerialized(source, target);
+                EditorUtility.SetDirty(target);
+                return target;
+            }
+
+            target = new Mesh { name = meshName };
+            EditorUtility.CopySerialized(source, target);
+            AssetDatabase.AddObjectToAsset(target, assetPath);
+            EditorUtility.SetDirty(target);
+            return target;
+        }
+
+        private static BeachResource GetRuntimeResource(LitterKind kind)
+        {
+            switch (kind)
+            {
+                case LitterKind.GlassBottle:
+                    return BeachResource.Glass;
+                case LitterKind.Can:
+                    return BeachResource.MetalScrap;
+                case LitterKind.Cup:
+                case LitterKind.Carton:
+                    return BeachResource.PaperWaste;
+                default:
+                    return BeachResource.PlasticWaste;
             }
         }
 
@@ -211,6 +368,14 @@ namespace BeachPrototype.Editor
             var mesh = new FacetedMesh();
             switch (kind)
             {
+                case LitterKind.GlassBottle:
+                    AddLitterTube(mesh, 8,
+                        new[] { -0.16f, -0.135f, -0.055f, 0.045f, 0.095f, 0.13f, 0.16f },
+                        new[] { 0.041f, 0.047f, 0.045f, 0.046f, 0.036f, 0.017f, 0.021f },
+                        new[] { LitterColor.Amber, LitterColor.Amber, LitterColor.Brown,
+                            LitterColor.Amber, LitterColor.Amber, LitterColor.Brown }, 0.047f,
+                        LitterColor.Brown);
+                    break;
                 case LitterKind.Bottle:
                     AddLitterTube(mesh, 8,
                         new[] { -0.16f, -0.135f, -0.055f, 0.045f, 0.095f, 0.13f, 0.16f },

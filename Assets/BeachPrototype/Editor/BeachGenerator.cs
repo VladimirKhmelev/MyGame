@@ -215,6 +215,9 @@ namespace BeachPrototype.Editor
             var movement = new SerializedObject(player.AddComponent<BeachFirstPerson>());
             movement.FindProperty("view").objectReferenceValue = view.transform;
             movement.ApplyModifiedPropertiesWithoutUndo();
+            var hotbar = new SerializedObject(player.AddComponent<BeachHotbar>());
+            hotbar.FindProperty("viewCamera").objectReferenceValue = camera;
+            hotbar.ApplyModifiedPropertiesWithoutUndo();
             return player;
         }
 
