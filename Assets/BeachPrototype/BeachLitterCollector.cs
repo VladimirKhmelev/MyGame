@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -20,9 +20,7 @@ namespace BeachPrototype
         private Image crosshair;
         private Text hint;
         private Text notice;
-        private BeachInteractiveLitter pending;
         private bool collecting;
-        private bool gripPassed;
         private float elapsed;
         private float noticeUntil;
 
@@ -87,27 +85,18 @@ namespace BeachPrototype
             {
                 if (target == null || !(Mouse.current?.leftButton.wasPressedThisFrame ?? false))
                     return;
-                pending = target;
+                // The crosshair ray already checked reach and occlusion at click time.
+                if (!target.TryCollect(out BeachResource resource))
+                    return;
+
+                int total = inventory.Add(resource, 1);
+                ShowNotice(resource, 1, total);
                 elapsed = 0f;
-                gripPassed = false;
                 collecting = true;
                 hint.enabled = false;
             }
 
             elapsed += Time.deltaTime;
-            if (!gripPassed && elapsed >= GripTime)
-            {
-                gripPassed = true;
-                if (!CanReachPending() || !pending.TryCollect(out BeachResource resource))
-                {
-                    EndPickup();
-                    return;
-                }
-
-                int total = inventory.Add(resource, 1);
-                ShowNotice(resource, 1, total);
-            }
-
             if (elapsed >= PickupDuration)
             {
                 EndPickup();
@@ -128,26 +117,11 @@ namespace BeachPrototype
             noticeUntil = Time.time + 1.25f;
         }
 
-        private bool CanReachPending()
-        {
-            if (pending == null || !pending.isActiveAndEnabled)
-                return false;
-            BoxCollider collider = pending.GetComponent<BoxCollider>();
-            Vector3 from = viewCamera.transform.position;
-            Vector3 offset = collider.bounds.center - from;
-            float distance = offset.magnitude;
-            if (distance > PickupDistance + 0.15f)
-                return false;
-            return Physics.Raycast(from, offset.normalized, out RaycastHit hit, distance,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) && hit.collider == collider;
-        }
-
         private void EndPickup()
         {
             if (!collecting)
                 return;
             collecting = false;
-            pending = null;
             if (hotbar.SelectedTool == BeachHotbar.Tool.Grabber)
                 hotbar.SetGrabberPose(0f, 0f);
         }
