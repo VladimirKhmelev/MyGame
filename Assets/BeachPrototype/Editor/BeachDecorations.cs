@@ -16,8 +16,6 @@ namespace BeachPrototype.Editor
             var leaves = new FacetedMesh();
             var leafShadows = new FacetedMesh();
             var rocks = new FacetedMesh();
-            var plants = new FacetedMesh();
-            var tips = new FacetedMesh();
             var palmPositions = new[]
             {
                 new Vector2(1f, -10f), new Vector2(-4f, -7f), new Vector2(-9f, -11f),
@@ -32,14 +30,11 @@ namespace BeachPrototype.Editor
                 Vector3 stemBase = ground - Vector3.up * 0.10f;
                 BuildPalm(new Random(28473 + palmIndex), stemBase, trunks, leaves, leafShadows);
                 AddPalmCollider(stemBase, root);
-                for (int tuft = 0; tuft < 5; tuft++)
-                {
-                    Vector3 offset = Direction(Range(random, 0f, 2f * Mathf.PI))
-                        * Range(random, 0.55f, 2.4f);
-                    AddTuft(random, OnIsland(position.x + offset.x, position.y + offset.z), plants, tips);
-                }
             }
 
+            var plants = new FacetedMesh();
+            var tips = new FacetedMesh();
+            BuildPalmGrass(root, random, plants, tips);
             var rockPositions = new[]
             {
                 new Vector2(11f, -14f), new Vector2(-8f, -15f), new Vector2(23f, -7f),
@@ -125,16 +120,20 @@ namespace BeachPrototype.Editor
                     stumpTop.Triangle(cutCenter, rings[cutRing, (side + 1) % trunkSides], rings[cutRing, side]);
 
             Vector3 crown = ground + Vector3.up * height + lean;
-            const int frondCount = 13;
+            const int frondCount = 17;
             const int frondSegments = 22;
             for (int frond = 0; frond < frondCount; frond++)
             {
-                Vector3 forward = Direction(twist + frond * (2.40f + Range(random, -0.07f, 0.07f)));
+                Vector3 forward = Direction(twist + frond * 2.40f + Range(random, -0.15f, 0.15f));
                 Vector3 side = Vector3.Cross(Vector3.up, forward);
                 bool lowerFrond = frond < 8;
-                float length = lowerFrond ? Range(random, 2.45f, 3.28f) : Range(random, 1.55f, 2.50f);
-                float width = Range(random, 0.38f, 0.55f);
-                float tipHeight = lowerFrond ? Range(random, -1.58f, -0.72f) : Range(random, 0.10f, 0.85f);
+                bool spear = frond >= 14;
+                float length = lowerFrond ? Range(random, 2.55f, 3.42f)
+                    : spear ? Range(random, 0.85f, 1.48f) : Range(random, 1.95f, 2.85f);
+                float width = Range(random, 0.45f, 0.65f) * (spear ? 0.61f : 1f);
+                float tipHeight = lowerFrond ? Range(random, -1.84f, -0.84f)
+                    : spear ? Range(random, 1.06f, 1.58f) : Range(random, -0.35f, 0.63f);
+                float sweep = Range(random, -0.48f, 0.48f);
                 float arch = Range(random, 0.65f, 1.02f);
                 Vector3 previousRidge = crown;
                 Vector3 previousLeft = crown;
@@ -142,12 +141,12 @@ namespace BeachPrototype.Editor
                 for (int segment = 1; segment <= frondSegments; segment++)
                 {
                     float t = segment / (float)frondSegments;
-                    Vector3 ridge = crown + forward * (length * t)
+                    Vector3 ridge = crown + forward * (length * t) + side * (sweep * t * t)
                         + Vector3.up * (arch * Mathf.Sin(Mathf.PI * t) + tipHeight * t);
                     float edge = segment == frondSegments ? 0f
                         : Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.8f) * (1.18f - 0.36f * t) * width;
-                    float leftEdge = edge * (segment % 2 == 0 ? 0.33f : 1f);
-                    float rightEdge = edge * (segment % 2 == 0 ? 1f : 0.36f);
+                    float leftEdge = edge * (segment % 2 == 0 ? Range(random, 0.35f, 0.85f) : 1f);
+                    float rightEdge = edge * (segment % 2 == 0 ? 1f : Range(random, 0.28f, 0.82f));
                     Vector3 left = ridge - side * leftEdge - Vector3.up * (leftEdge * 0.55f)
                         + forward * (leftEdge * 0.74f);
                     Vector3 right = ridge + side * rightEdge - Vector3.up * (rightEdge * 0.63f)
@@ -221,6 +220,85 @@ namespace BeachPrototype.Editor
                     geometry.Quad(rings[ring - 1, side], rings[ring, side],
                         rings[ring, next], rings[ring - 1, next]);
                 }
+            }
+        }
+
+        // Keep the original random sequence before placing the rocks.
+        private static void BuildPalmGrass(Transform root, Random random, FacetedMesh plants, FacetedMesh tips)
+        {
+            foreach (Transform stem in root)
+            {
+                if (stem.name != "Palm Collision") continue;
+                for (int tuft = 0; tuft < 5; tuft++)
+                {
+                    Vector3 p = stem.position + Direction(Range(random, 0f, 2f * Mathf.PI))
+                        * Range(random, 0.55f, 2.4f);
+                    AddTuft(random, OnIsland(p.x, p.z), plants, tips);
+                }
+            }
+        }
+
+        private static void RefreshUnderstory(Transform root)
+        {
+            var plants = new FacetedMesh();
+            var tips = new FacetedMesh();
+            BuildPalmGrass(root, new Random(28473), plants, tips);
+            var random = new Random(5801);
+            foreach (Transform anchor in root)
+            {
+                bool palm = anchor.name == "Palm Collision";
+                if (!palm && anchor.name != "Rock Collision") continue;
+                float phase = Range(random, 0f, Mathf.PI * 2f);
+                for (int i = 0; i < (palm ? 4 : 2); i++)
+                {
+                    Vector3 p = anchor.position + Direction(phase + i * 1.65f) * Range(random, 0.94f, 1.86f);
+                    Vector3 ground = OnIsland(p.x, p.z);
+                    if (ground.y < 0.42f) continue;
+                    float size = Range(random, 0.55f, palm ? 1.24f : 0.85f);
+                    for (int leaf = 0; leaf < 9; leaf++)
+                    {
+                        Vector3 f = Direction(phase + leaf * 2.40f);
+                        Vector3 s = Vector3.Cross(Vector3.up, f);
+                        float reach = size * Range(random, 0.45f, 0.88f);
+                        float rise = size * Range(random, 0.52f, 1.05f);
+                        float width = size * Range(random, 0.078f, 0.163f);
+                        Vector3 ridge = ground - Vector3.up * 0.08f;
+                        Vector3 left = ridge, right = ridge;
+                        for (int j = 1; j <= 4; j++)
+                        {
+                            float t = j * 0.25f;
+                            float w = width * (j == 4 ? 0f : Mathf.Sin(t * Mathf.PI));
+                            Vector3 mid = ground + f * (reach * t * t)
+                                + Vector3.up * (rise * (1.97f * t - 1.24f * t * t) - 0.08f);
+                            Vector3 a = mid - (s + Vector3.up * 0.52f) * w;
+                            Vector3 b = mid + (s - Vector3.up * 0.52f) * w;
+                            FacetedMesh lit = j >= 3 && leaf % 3 != 0 ? tips : plants;
+                            lit.Quad(ridge, left, a, mid);
+                            plants.Quad(right, ridge, mid, b);
+                            ridge = mid;
+                            left = a;
+                            right = b;
+                        }
+                    }
+                    for (int tuft = 0; tuft < 3; tuft++)
+                    {
+                        Vector3 q = ground + Direction(phase + tuft * 2.4f) * size * 0.65f;
+                        AddTuft(random, OnIsland(q.x, q.z), plants, tips);
+                    }
+                }
+            }
+            UpdateBatch("Beach Grass", plants, Rgb(52, 124, 69));
+            UpdateBatch("Golden Grass Tips", tips, Rgb(146, 190, 74));
+
+            void UpdateBatch(string name, FacetedMesh geometry, Color color)
+            {
+                Transform node = root.Find(name);
+                Mesh mesh = node.GetComponent<MeshFilter>().sharedMesh;
+                Material material = node.GetComponent<MeshRenderer>().sharedMaterial;
+                geometry.WriteTo(mesh);
+                material.SetColor("_BaseColor", color);
+                EditorUtility.SetDirty(mesh);
+                EditorUtility.SetDirty(material);
             }
         }
 

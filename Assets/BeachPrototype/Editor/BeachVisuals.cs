@@ -129,7 +129,10 @@ namespace BeachPrototype.Editor
             Material sandMaterial = sand.GetComponent<MeshRenderer>().sharedMaterial;
             sandMaterial.shader = FindShader("Universal Render Pipeline/Lit");
             sandMaterial.SetColor("_BaseColor", Color.white);
-            sandMaterial.SetTexture("_BaseMap", BakeTextureAsset(assetPath, "Beach sand colors", BakeSandColor));
+            Transform decorations = FindRoot(scene, "Island Vegetation and Rocks").transform;
+            RefreshUnderstory(decorations);
+            sandMaterial.SetTexture("_BaseMap", BakeTextureAsset(assetPath, "Beach sand colors",
+                () => BakeSandColor(decorations)));
             sandMaterial.SetTexture("_DetailAlbedoMap", BakeTextureAsset(assetPath, "Sand grain", BakeSandGrain));
             sandMaterial.SetTexture("_DetailNormalMap", BakeTextureAsset(assetPath, "Sand ripples", BakeSandNormals));
             sandMaterial.SetTextureScale("_DetailAlbedoMap", new Vector2(SandWidth, SandLength) / 2.8f);
@@ -168,7 +171,6 @@ namespace BeachPrototype.Editor
             waterMaterial.SetVector("_SunDirection", -RenderSettings.sun.transform.forward);
             EditorUtility.SetDirty(waterMaterial);
 
-            Transform decorations = FindRoot(scene, "Island Vegetation and Rocks").transform;
             ApplyPalmMaterials(decorations, assetPath);
             ApplyRockMaterial(decorations.Find("Coastal Rocks"), assetPath);
         }
@@ -190,13 +192,17 @@ namespace BeachPrototype.Editor
             return texture;
         }
 
-        private static Texture2D BakeSandColor()
+        private static Texture2D BakeSandColor(Transform decorations)
         {
+            var anchors = decorations.Cast<Transform>()
+                .Where(t => t.name == "Palm Collision" || t.name == "Rock Collision")
+                .Select(t => new Vector3(t.position.x, t.name == "Palm Collision" ? 1f : 0.55f, t.position.z))
+                .ToArray();
             const int size = 512;
             Color inland = Rgb(193, 165, 121);
-            Color dry = Rgb(235, 219, 188);
-            Color damp = Rgb(170, 143, 111);
-            Color groundCover = Rgb(140, 148, 105);
+            Color dry = Rgb(248, 221, 178);
+            Color damp = Rgb(172, 132, 98);
+            Color groundCover = Rgb(135, 161, 83);
             return BakeTexture(size, size, false, TextureWrapMode.Clamp, (u, v) =>
             {
                 float x = (u - 0.5f) * SandWidth;
@@ -210,8 +216,17 @@ namespace BeachPrototype.Editor
                 float cover = Mathf.PerlinNoise(x * 0.32f + 84f, z * 0.38f + 31f);
                 float inlandCover = Mathf.SmoothStep(0f, 1f, (0.76f - radius + (drift - 0.5f) * 0.20f) * 4f);
                 color = Color.Lerp(color, groundCover, inlandCover * Mathf.SmoothStep(0f, 1f, (cover - 0.37f) * 3f) * 0.68f);
-                color = Color.Lerp(color, damp, wet * 0.72f);
-                return color * (0.89f + 0.14f * drift + 0.08f * mottling);
+                float grove = 0f, shade = 0f;
+                foreach (Vector3 a in anchors)
+                {
+                    float d2 = (x - a.x) * (x - a.x) + (z - a.z) * (z - a.z);
+                    grove = Mathf.Max(grove, 1f - d2 / (10f * a.y));
+                    shade = Mathf.Max(shade, 1f - d2 / 1.28f);
+                }
+                float patch = Mathf.SmoothStep(0f, 1f, grove * 1.2f + cover * 0.8f + mottling * 0.4f - 0.85f);
+                color = Color.Lerp(color, groundCover, patch * 0.91f);
+                color = Color.Lerp(color, damp, wet * 0.68f);
+                return color * (0.85f + 0.19f * drift + 0.11f * mottling - shade * 0.26f);
             });
         }
 
@@ -222,9 +237,10 @@ namespace BeachPrototype.Editor
                 float grain = TileNoise(u, v, 49f, 13.6f, 51.3f);
                 float grit = TileNoise(u, v, 114f, 72.7f, 23.1f);
                 float shell = Mathf.SmoothStep(0f, 1f, (grit - 0.63f) * 6f);
-                float tone = 0.50f + RippleHeight(u, v) * 0.016f
-                    + (grain - 0.5f) * 0.16f + (grit - 0.5f) * 0.10f + shell * 0.16f;
-                return new Color(tone, tone * 0.991f, tone * 0.974f, 1f);
+                float fleck = Mathf.SmoothStep(0f, 1f, (0.29f - grain) * 7f);
+                float tone = 0.50f + RippleHeight(u, v) * 0.023f
+                    + (grain - 0.5f) * 0.12f + (grit - 0.5f) * 0.13f + shell * 0.10f;
+                return new Color(tone - fleck * 0.09f, tone - fleck * 0.14f, tone - fleck * 0.16f, 1f);
             });
         }
 
@@ -245,7 +261,7 @@ namespace BeachPrototype.Editor
             {
                 float dx = RippleHeight(u + step, v) - RippleHeight(u - step, v);
                 float dy = RippleHeight(u, v + step) - RippleHeight(u, v - step);
-                Vector3 normal = new Vector3(-dx * 0.62f, -dy * 0.62f, 1f).normalized;
+                Vector3 normal = new Vector3(-dx * 0.43f, -dy * 0.43f, 1f).normalized;
                 return new Color(normal.x * 0.5f + 0.5f, normal.y * 0.5f + 0.5f,
                     normal.z * 0.5f + 0.5f, 1f);
             });
@@ -310,8 +326,8 @@ namespace BeachPrototype.Editor
                     float lit = Mathf.SmoothStep(0f, 1f, u * 1.15f);
                     float vein = 1f - Mathf.SmoothStep(0f, 1f, v * 10f);
                     float striation = Mathf.Sin((u - v * 0.12f) * 121f) * 0.05f;
-                    return Color.Lerp(Rgb(110, 142, 106), Rgb(223, 236, 164),
-                        lit * 0.64f + vein * 0.26f + striation);
+                    return Color.Lerp(Rgb(64, 125, 137), Rgb(249, 253, 152),
+                        lit * 0.83f + vein * 0.35f + striation);
                 }));
             SetSurface("Palm Trunks", bark, Rgb(205, 192, 162));
             SetSurface("Sunlit Palm Fronds", frond, Rgb(157, 188, 112));
