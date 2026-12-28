@@ -143,7 +143,8 @@ namespace BeachPrototype.Editor
                     AssetDatabase.CreateAsset(material, assetPath);
                 }
                 UpdateLitterPalette(material, assetPath);
-                material.enableInstancing = true;
+                // Material instancing drops these pickups on the project's PC URP renderer in D3D11.
+                material.enableInstancing = false;
                 EditorUtility.SetDirty(material);
 
                 if (root == null)
