@@ -114,14 +114,14 @@ namespace BeachPrototype.Editor
 
             Vector3 crown = ground + Vector3.up * height + lean;
             const int frondCount = 13;
-            const int frondSegments = 18;
+            const int frondSegments = 22;
             for (int frond = 0; frond < frondCount; frond++)
             {
                 Vector3 forward = Direction(twist + frond * (2.40f + Range(random, -0.07f, 0.07f)));
                 Vector3 side = Vector3.Cross(Vector3.up, forward);
                 bool lowerFrond = frond < 8;
                 float length = lowerFrond ? Range(random, 2.45f, 3.28f) : Range(random, 1.55f, 2.50f);
-                float width = Range(random, 0.41f, 0.58f);
+                float width = Range(random, 0.38f, 0.55f);
                 float tipHeight = lowerFrond ? Range(random, -1.58f, -0.72f) : Range(random, 0.10f, 0.85f);
                 float arch = Range(random, 0.65f, 1.02f);
                 Vector3 previousRidge = crown;
@@ -134,12 +134,12 @@ namespace BeachPrototype.Editor
                         + Vector3.up * (arch * Mathf.Sin(Mathf.PI * t) + tipHeight * t);
                     float edge = segment == frondSegments ? 0f
                         : Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.8f) * (1.18f - 0.36f * t) * width;
-                    float leftEdge = edge * (segment % 2 == 0 ? 0.43f : 1f);
-                    float rightEdge = edge * (segment % 2 == 0 ? 1f : 0.48f);
-                    Vector3 left = ridge - side * leftEdge - Vector3.up * (leftEdge * 0.40f)
-                        + forward * (leftEdge * 0.63f);
-                    Vector3 right = ridge + side * rightEdge - Vector3.up * (rightEdge * 0.48f)
-                        + forward * (rightEdge * 0.58f);
+                    float leftEdge = edge * (segment % 2 == 0 ? 0.33f : 1f);
+                    float rightEdge = edge * (segment % 2 == 0 ? 1f : 0.36f);
+                    Vector3 left = ridge - side * leftEdge - Vector3.up * (leftEdge * 0.55f)
+                        + forward * (leftEdge * 0.74f);
+                    Vector3 right = ridge + side * rightEdge - Vector3.up * (rightEdge * 0.63f)
+                        + forward * (rightEdge * 0.67f);
                     float previousT = (segment - 1f) / frondSegments;
                     var previousRidgeUv = new Vector2(previousT, 0f);
                     var previousEdgeUv = new Vector2(previousT, 1f);

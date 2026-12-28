@@ -70,7 +70,10 @@ Shader "Beach Prototype/Water"
                 float depth = input.depth + input.positionWS.y;
                 half reef = smoothstep(0.05, 1.15, depth);
                 half deep = smoothstep(1.03, 1.62, input.shore);
-                half3 water = lerp(_ShallowColor.rgb, _ReefColor.rgb, reef);
+                // An optical shoreline tint follows the baked seabed depth.
+                half3 bed = lerp(_ShallowColor.rgb * half3(1.12, 0.84, 0.68), _ShallowColor.rgb,
+                    smoothstep(-0.01, 0.23, depth));
+                half3 water = lerp(bed, _ReefColor.rgb, reef);
                 water = lerp(water, _DeepColor.rgb, deep);
 
                 float2 longWave = float2(0.64, 0.35);
@@ -87,21 +90,21 @@ Shader "Beach Prototype/Water"
                 half grazing = 1.0 - saturate(dot(normal, view));
                 half sheen = grazing * grazing * grazing;
                 half sunlit = saturate(dot(normal, _SunDirection.xyz));
-                water *= 0.94 + sunlit * 0.10 + (swell * 0.055 + ripple * 0.037) * detail;
-                water = lerp(water, _ReefColor.rgb, sheen * 0.15);
+                water *= 0.95 + sunlit * 0.10 + (swell * 0.041 + ripple * 0.026) * detail;
+                water = lerp(water, half3(0.28, 0.47, 0.56), sheen * lerp(0.07, 0.22, reef));
                 float3 halfDirection = normalize(_SunDirection.xyz + view);
-                half spark = pow(saturate(dot(normal, halfDirection)), 46.0) * detail;
-                half crest = smoothstep(0.95, 1.50, swell * 0.94 + ripple * 0.64) * detail;
-                water = lerp(water, _FoamColor.rgb, spark * 0.28 + crest * 0.14);
+                half spark = pow(saturate(dot(normal, halfDirection)), 58.0) * detail;
+                half crest = smoothstep(1.16, 1.56, swell * 0.94 + ripple * 0.64) * detail;
+                water = lerp(water, _FoamColor.rgb, spark * lerp(0.08, 0.42, reef) + crest * 0.073);
 
                 float weave = sin(dot(xz, float2(2.4, -1.9)) + time * 0.63 + ripple);
-                half wash = 1.0 - smoothstep(0.02, 0.24, abs(depth));
-                float breakDepth = 0.21 + swell * 0.085 + weave * 0.026;
+                half wash = 1.0 - smoothstep(0.012, 0.090, abs(depth));
+                float breakDepth = 0.16 + swell * 0.07 + weave * 0.035;
                 float band = abs(depth - breakDepth);
                 float aa = min(fwidth(depth), 0.085);
-                half breaker = (1.0 - smoothstep(0.024, 0.071 + aa, band))
-                    * smoothstep(-0.55, 0.55, ripple + weave * 0.58);
-                half foam = saturate((wash * (0.25 + 0.20 * weave) + breaker * 0.76) * detail);
+                half breaker = (1.0 - smoothstep(0.015, 0.045 + aa, band))
+                    * smoothstep(-0.64, 0.48, ripple + weave * 0.62);
+                half foam = saturate((wash * (0.15 + 0.14 * weave) + breaker * 0.63) * detail);
                 water = lerp(water, _FoamColor.rgb, foam);
                 return half4(BlendDistanceFog(water, input.positionCS), 1.0);
             }
