@@ -1,0 +1,65 @@
+# Unity imports, caches and local settings
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emory[Cc]aptures/
+/[Rr]ecordings/
+/Backups/
+
+# Unity build output
+/[Bb]uild/
+/[Bb]uilds/
+/*_Data/
+/UnityPlayer.dll
+/UnityCrashHandler*.exe
+*_BurstDebugInformation_DoNotShip/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+sysinfo.txt
+crashlytics-build.properties
+*.stackdump
+*.dmp
+
+# Addressables and generated test scenes
+/ServerData/
+/Assets/AddressableAssetsData/*/*.bin*
+/Assets/StreamingAssets/aa/
+/Assets/StreamingAssets/aa.meta
+/Assets/InitTestScene*.unity*
+
+# IDE and generated Unity solution files
+/.vs/
+/.idea/
+/.vscode/
+/.gradle/
+/.consulo/
+/ExportedObj/
+/*.csproj
+/*.sln
+/*.slnx
+/*.unityproj
+*.user
+*.suo
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.opendb
+*.VC.db
+
+# Local tooling, credentials and OS files
+/.codex/
+/.aws/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.keystore
+*.jks
+.DS_Store
+Thumbs.db
+Desktop.ini
