@@ -24,6 +24,18 @@ namespace BeachPrototype
 
         public int Count(BeachResource resource) => quantities.TryGetValue(resource, out int count) ? count : 0;
 
+        internal static string DisplayName(BeachResource resource) => resource switch
+        {
+            BeachResource.PlasticWaste => "Пластиковый мусор",
+            BeachResource.Glass => "Стеклобой",
+            BeachResource.MetalScrap => "Металлолом",
+            BeachResource.PaperWaste => "Макулатура",
+            BeachResource.RecycledPlastic => "Переработанный пластик",
+            BeachResource.Rope => "Верёвка",
+            BeachResource.Planks => "Доски",
+            _ => resource.ToString()
+        };
+
         public int Add(BeachResource resource, int amount)
         {
             if (amount <= 0)

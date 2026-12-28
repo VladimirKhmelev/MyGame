@@ -218,6 +218,7 @@ namespace BeachPrototype.Editor
             var hotbar = new SerializedObject(player.AddComponent<BeachHotbar>());
             hotbar.FindProperty("viewCamera").objectReferenceValue = camera;
             hotbar.ApplyModifiedPropertiesWithoutUndo();
+            player.AddComponent<BeachInventoryPanel>();
             return player;
         }
 

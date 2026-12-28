@@ -18,6 +18,17 @@ namespace BeachPrototype
         private Vector3 spawnPosition;
         private float pitch;
         private float verticalSpeed;
+        private bool gameplayInputBlocked;
+        private int resumedFrame = -1;
+
+        internal bool GameplayInputBlocked => gameplayInputBlocked || resumedFrame == Time.frameCount;
+
+        internal void SetGameplayInputBlocked(bool blocked)
+        {
+            gameplayInputBlocked = blocked;
+            if (!blocked)
+                resumedFrame = Time.frameCount;
+        }
 
         private void Awake()
         {
@@ -44,6 +55,9 @@ namespace BeachPrototype
 
         private void Update()
         {
+            if (GameplayInputBlocked)
+                return;
+
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
 
@@ -101,7 +115,7 @@ namespace BeachPrototype
             }
         }
 
-        private static void SetCursorLock(bool locked)
+        internal static void SetCursorLock(bool locked)
         {
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;

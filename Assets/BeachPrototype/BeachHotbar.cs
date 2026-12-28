@@ -26,6 +26,7 @@ namespace BeachPrototype
         private readonly GameObject[] models = new GameObject[Slots.Length];
         private readonly Material[] toolMaterials = new Material[3];
         private GameObject hud;
+        private BeachFirstPerson player;
         private Transform hand;
         private Transform leftJaw;
         private Transform rightJaw;
@@ -37,6 +38,7 @@ namespace BeachPrototype
 
         private void Awake()
         {
+            player = GetComponent<BeachFirstPerson>();
             if (viewCamera == null)
                 viewCamera = GetComponentInChildren<Camera>();
             if (viewCamera == null)
@@ -68,7 +70,9 @@ namespace BeachPrototype
 
         private void Update()
         {
-            if (Cursor.lockState != CursorLockMode.Locked)
+            if (player == null)
+                player = GetComponent<BeachFirstPerson>();
+            if (player.GameplayInputBlocked || Cursor.lockState != CursorLockMode.Locked)
                 return;
 
             Keyboard keyboard = Keyboard.current;

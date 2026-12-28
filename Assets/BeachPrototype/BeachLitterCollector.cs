@@ -15,6 +15,7 @@ namespace BeachPrototype
         [SerializeField] private Camera viewCamera;
 
         private BeachHotbar hotbar;
+        private BeachFirstPerson player;
         private BeachInventory inventory;
         private Image crosshair;
         private Text hint;
@@ -28,6 +29,7 @@ namespace BeachPrototype
         private void Awake()
         {
             hotbar = GetComponent<BeachHotbar>();
+            player = GetComponent<BeachFirstPerson>();
             inventory = GetComponent<BeachInventory>();
             if (viewCamera == null)
                 viewCamera = GetComponentInChildren<Camera>();
@@ -65,7 +67,9 @@ namespace BeachPrototype
 
         private void Update()
         {
-            bool playInput = Cursor.lockState == CursorLockMode.Locked
+            if (player == null)
+                player = GetComponent<BeachFirstPerson>();
+            bool playInput = !player.GameplayInputBlocked && Cursor.lockState == CursorLockMode.Locked
                 && !(Keyboard.current?.escapeKey.wasPressedThisFrame ?? false);
             bool canPickUp = playInput && hotbar.isActiveAndEnabled && hotbar.SelectedTool == BeachHotbar.Tool.Grabber;
             crosshair.enabled = playInput;
@@ -101,7 +105,7 @@ namespace BeachPrototype
                 }
 
                 int total = inventory.Add(resource, 1);
-                notice.text = $"+1  {ResourceName(resource)}  ·  Всего {total}";
+                notice.text = $"+1  {BeachInventory.DisplayName(resource)}  ·  Всего {total}";
                 noticeUntil = Time.time + 1.25f;
             }
 
@@ -143,13 +147,5 @@ namespace BeachPrototype
             rect.sizeDelta = size;
             return rect;
         }
-
-        private static string ResourceName(BeachResource resource) => resource switch
-        {
-            BeachResource.Glass => "Стеклобой",
-            BeachResource.MetalScrap => "Металлолом",
-            BeachResource.PaperWaste => "Макулатура",
-            _ => "Пластиковый мусор"
-        };
     }
 }
