@@ -44,10 +44,18 @@ Shader "Beach Prototype/Sky"
                 return output;
             }
 
+            // Two overlapping ridges in angular space, behind the playable island.
+            float Ridge(float2 bearing, float2 axis, float span)
+            {
+                float d = length(bearing - axis) / span;
+                return saturate(1.0 - d * d);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 direction = normalize(input.direction);
-                half3 sky = lerp(_Horizon.rgb, _Zenith.rgb, smoothstep(0.0, 0.68, direction.y));
+                half3 sky = lerp(_Horizon.rgb * half3(1.18, 1.07, 1.0),
+                    _Zenith.rgb * half3(0.65, 1.15, 1.34), saturate(direction.y * 1.85));
                 float sun = dot(direction, _SunDirection.xyz);
                 half glow = smoothstep(0.80, 1.0, sun);
                 sky = lerp(sky, half3(1.0, 0.82, 0.60), glow * glow * 0.34);
@@ -55,15 +63,33 @@ Shader "Beach Prototype/Sky"
 
                 // Project the noise onto a plane so clouds compress towards the horizon.
                 float2 cloudUv = direction.xz * (0.30 / (0.15 + max(direction.y, 0.0)))
-                    + float2(0.31, 0.63);
+                    + float2(0.31 + _Time.y * 0.0015, 0.63);
                 half density = SAMPLE_TEXTURE2D(_CloudMap, sampler_CloudMap, cloudUv).r;
                 half upwind = SAMPLE_TEXTURE2D(_CloudMap, sampler_CloudMap,
                     cloudUv + _SunDirection.xz * 0.022).r;
-                half clouds = smoothstep(0.49, 0.61, density) * smoothstep(0.015, 0.22, direction.y);
+                half wisps = SAMPLE_TEXTURE2D(_CloudMap, sampler_CloudMap, cloudUv * 3.8).r;
+                density += (wisps - 0.5) * 0.21;
+                half clouds = smoothstep(0.498, 0.54, density) * smoothstep(0.012, 0.155, direction.y);
                 half light = smoothstep(-0.079, 0.070, density - upwind);
-                half3 cloudColor = lerp(half3(0.51, 0.64, 0.75), half3(1.0, 0.94, 0.84),
-                    light * 0.70 + glow * 0.19);
-                return half4(lerp(sky, cloudColor, clouds * 0.88), 1.0);
+                half3 cloudColor = lerp(half3(0.44, 0.58, 0.76), half3(1.0, 0.97, 0.89),
+                    light * 0.84 + glow * 0.15);
+                sky = lerp(sky, cloudColor, clouds * 0.96);
+                if (direction.y < 0.19)
+                {
+                    float2 b = normalize(direction.xz + 0.00001);
+                    float peaks = max(Ridge(b, float2(0.6, 0.8), 0.36),
+                        Ridge(b, float2(-0.96, 0.28), 0.28) * 0.68);
+                    peaks = max(peaks, Ridge(b, float2(0.28, -0.96), 0.43) * 0.82);
+                    float n = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, b * 1.9, 0).r;
+                    float jag = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, b * 8.5, 0).r;
+                    float h = peaks * clamp(0.084 + (n - 0.45) * 0.23 + (jag - 0.5) * 0.044, 0.015, 0.18);
+                    float y = max(0.0002, direction.y);
+                    half3 ridge = lerp(half3(0.26, 0.48, 0.55), half3(0.12, 0.35, 0.39),
+                        smoothstep(y, y + 0.003, peaks * (0.026 + 0.085 * (jag - 0.4))));
+                    ridge = lerp(_Horizon.rgb, ridge, smoothstep(-0.046, 0.055, y));
+                    sky = lerp(sky, ridge, smoothstep(y, y + 0.003, h));
+                }
+                return half4(sky, 1.0);
             }
             ENDHLSL
         }
