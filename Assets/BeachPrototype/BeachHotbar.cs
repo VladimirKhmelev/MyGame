@@ -119,6 +119,16 @@ namespace BeachPrototype
             rightJaw.localRotation = Quaternion.Euler(0f, -22f * grip, 0f);
         }
 
+        internal void SetAxePose(float windup, float strike)
+        {
+            if (hand == null)
+                return;
+            hand.localPosition = RestHand + new Vector3(0.14f, 0.12f, -0.07f) * windup
+                + new Vector3(-0.19f, -0.10f, 0.20f) * strike;
+            hand.localRotation = Quaternion.Euler(-36f * windup + 32f * strike, -20f * strike,
+                -32f * windup + 24f * strike);
+        }
+
         private void SetPresentationVisible(bool visible)
         {
             if (hud != null)

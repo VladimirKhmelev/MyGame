@@ -67,6 +67,7 @@ namespace BeachPrototype.Editor
             CreateDecorations(simpleLit, assetPath);
             ApplySurfaceAppearance(scene, assetPath);
             GameObject player = CreatePlayer();
+            BuildChoppablePalms(scene, folder);
             BuildBeachLitter(scene, folder + "/Beach Litter.asset", simpleLit);
 
             AssetDatabase.SaveAssets();

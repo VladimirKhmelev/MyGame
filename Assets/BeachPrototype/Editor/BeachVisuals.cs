@@ -7,7 +7,6 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
-using Random = System.Random;
 
 namespace BeachPrototype.Editor
 {
@@ -40,7 +39,6 @@ namespace BeachPrototype.Editor
             var sand = FindRoot(scene, "Sand Island").GetComponent<MeshFilter>().sharedMesh;
             var water = FindRoot(scene, "Turquoise Ocean").GetComponent<MeshFilter>().sharedMesh;
             var volume = FindRoot(scene, "Beach Rendering").GetComponent<Volume>();
-            var palms = FindRoot(scene, "Island Vegetation and Rocks").transform;
             var sun = FindRoot(scene, "Warm Daylight").GetComponent<Light>();
             if (AssetDatabase.GetAssetPath(sand) != assetPath
                 || AssetDatabase.GetAssetPath(water) != assetPath
@@ -50,7 +48,7 @@ namespace BeachPrototype.Editor
                 throw new InvalidOperationException("The generated beach resources do not belong to this scene.");
 
             ConfigureEnvironment(sun, RenderSettings.skybox, ambientOcclusion);
-            RefreshPalmMeshes(palms, assetPath);
+            BuildChoppablePalms(scene, Path.GetDirectoryName(scene.path).Replace('\\', '/'));
             ApplySurfaceAppearance(scene, assetPath);
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -364,33 +362,5 @@ namespace BeachPrototype.Editor
             EditorUtility.SetDirty(material);
         }
 
-        private static void RefreshPalmMeshes(Transform root, string assetPath)
-        {
-            var trunks = new FacetedMesh();
-            var leaves = new FacetedMesh();
-            var foldedLeaves = new FacetedMesh();
-            int palmIndex = 0;
-            foreach (Transform child in root)
-            {
-                if (child.name != "Palm Collision" || !child.TryGetComponent(out CapsuleCollider _))
-                    continue;
-                BuildPalm(new Random(28473 + palmIndex++), child.localPosition - Vector3.up * 1.35f,
-                    trunks, leaves, foldedLeaves);
-            }
-            if (palmIndex == 0)
-                throw new InvalidOperationException("No generated palms found to refresh.");
-            ReplaceMesh("Palm Trunks", trunks);
-            ReplaceMesh("Sunlit Palm Fronds", leaves);
-            ReplaceMesh("Palm Frond Undersides", foldedLeaves);
-
-            void ReplaceMesh(string name, FacetedMesh geometry)
-            {
-                Mesh existing = root.Find(name).GetComponent<MeshFilter>().sharedMesh;
-                if (AssetDatabase.GetAssetPath(existing) != assetPath)
-                    throw new InvalidOperationException("Cannot replace a mesh shared outside this beach: " + name);
-                geometry.WriteTo(existing);
-                EditorUtility.SetDirty(existing);
-            }
-        }
     }
 }

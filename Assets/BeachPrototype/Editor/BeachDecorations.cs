@@ -78,14 +78,17 @@ namespace BeachPrototype.Editor
             }
         }
 
-        private static void BuildPalm(Random random, Vector3 ground, FacetedMesh trunks,
-            FacetedMesh leaves, FacetedMesh leafShadows)
+        private static (Vector3 center, float radius) BuildPalm(Random random, Vector3 ground, FacetedMesh trunks,
+            FacetedMesh leaves, FacetedMesh leafShadows, FacetedMesh stump = null, FacetedMesh stumpTop = null)
         {
             float height = Range(random, 4.3f, 6.7f);
             Vector3 lean = Direction(Range(random, 0f, 2f * Mathf.PI)) * Range(random, 0.75f, 1.9f);
             float twist = Range(random, 0f, Mathf.PI);
             const int trunkSides = 9;
             const int trunkRings = 18;
+            const int cutRing = 2;
+            Vector3 cutCenter = Vector3.zero;
+            float cutRadius = 0f;
             var rings = new Vector3[trunkRings + 1, trunkSides];
             for (int ring = 0; ring <= trunkRings; ring++)
             {
@@ -93,11 +96,17 @@ namespace BeachPrototype.Editor
                 Vector3 center = ground + Vector3.up * (t * height) + lean * (t * t);
                 float radius = Mathf.Lerp(0.23f, 0.12f, t) + 0.07f * Mathf.Exp(-10f * t)
                     + (ring % 3 == 0 ? 0.012f : 0f);
+                if (ring == cutRing)
+                {
+                    cutCenter = center;
+                    cutRadius = radius;
+                }
                 for (int side = 0; side < trunkSides; side++)
                     rings[ring, side] = center + Direction(twist + side * (2f * Mathf.PI / trunkSides)) * radius;
             }
             for (int ring = 1; ring <= trunkRings; ring++)
             {
+                FacetedMesh trunkSection = stump != null && ring <= cutRing ? stump : trunks;
                 float bottom = (ring - 1) * (height / trunkRings) * 3.2f;
                 float top = ring * (height / trunkRings) * 3.2f;
                 for (int side = 0; side < trunkSides; side++)
@@ -105,12 +114,15 @@ namespace BeachPrototype.Editor
                     int next = (side + 1) % trunkSides;
                     float u = side / (float)trunkSides;
                     float nextU = (side + 1f) / trunkSides;
-                    trunks.Quad(rings[ring - 1, side], rings[ring, side],
+                    trunkSection.Quad(rings[ring - 1, side], rings[ring, side],
                         rings[ring, next], rings[ring - 1, next],
                         new Vector2(u, bottom), new Vector2(u, top),
                         new Vector2(nextU, top), new Vector2(nextU, bottom));
                 }
             }
+            if (stumpTop != null)
+                for (int side = 0; side < trunkSides; side++)
+                    stumpTop.Triangle(cutCenter, rings[cutRing, (side + 1) % trunkSides], rings[cutRing, side]);
 
             Vector3 crown = ground + Vector3.up * height + lean;
             const int frondCount = 13;
@@ -155,6 +167,7 @@ namespace BeachPrototype.Editor
                 }
             }
 
+            return (cutCenter, cutRadius);
         }
 
         private static void AddPalmCollider(Vector3 ground, Transform parent)
