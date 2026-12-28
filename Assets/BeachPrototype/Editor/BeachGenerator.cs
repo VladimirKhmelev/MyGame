@@ -67,6 +67,7 @@ namespace BeachPrototype.Editor
             CreateDecorations(simpleLit, assetPath);
             ApplySurfaceAppearance(scene, assetPath);
             GameObject player = CreatePlayer();
+            BuildBeachLitter(scene, folder + "/Beach Litter.asset", simpleLit);
 
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene, folder + "/Beach.unity"))
