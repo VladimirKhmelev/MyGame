@@ -7,7 +7,9 @@ namespace BeachPrototype
     public sealed class BeachChoppablePalm : MonoBehaviour
     {
         private const float FallDuration = 1.05f;
-        private const int BoardsPerPalm = 3;
+        private const float GrowDuration = 5f;
+        [SerializeField] private int boards = 3;
+        public int Boards => boards;
 
         [SerializeField] private Transform fallingTree;
         [SerializeField] private Transform notch;
@@ -18,14 +20,27 @@ namespace BeachPrototype
 
         private int hits;
         private float fallTime;
+        private float growth;
+        private CapsuleCollider trunk;
+        private Vector3 originalCenter;
+        private float originalRadius, originalHeight;
         private Vector3 fallAxis;
         private BeachInventory rewardInventory;
         private BeachLitterCollector rewardNotice;
 
         public bool CanChop => isActiveAndEnabled && fallingTree != null && hits < 3;
+        public bool CanGrow => hits == 3 && fallTime >= FallDuration && growth == 0;
+
+        private void Awake()
+        {
+            trunk = GetComponent<CapsuleCollider>();
+            originalCenter = trunk.center;
+            originalRadius = trunk.radius;
+            originalHeight = trunk.height;
+        }
 
         public void Configure(Transform tree, Transform cut, GameObject mark1, GameObject mark2,
-            GameObject exposedStump, float trunkBaseHeight)
+            GameObject exposedStump, float trunkBaseHeight, int yieldCount)
         {
             fallingTree = tree;
             notch = cut;
@@ -33,6 +48,21 @@ namespace BeachPrototype
             secondNotch = mark2;
             stumpTop = exposedStump;
             baseHeight = trunkBaseHeight;
+            boards = yieldCount;
+        }
+
+        internal bool Plant(BeachInventory inventory)
+        {
+            if (!CanGrow || !inventory.UseFertilizer()) return false;
+            growth = .001f;
+            notch.localRotation = Quaternion.identity;
+            firstNotch.SetActive(false);
+            secondNotch.SetActive(false);
+            stumpTop.SetActive(false);
+            fallingTree.localRotation = Quaternion.identity;
+            fallingTree.localScale = Vector3.one * .09f;
+            fallingTree.gameObject.SetActive(true);
+            return true;
         }
 
         internal void Strike(Vector3 attacker, BeachInventory inventory, BeachLitterCollector feedback)
@@ -57,15 +87,30 @@ namespace BeachPrototype
             rewardInventory = inventory;
             rewardNotice = feedback;
 
-            CapsuleCollider collider = GetComponent<CapsuleCollider>();
             float stumpHeight = fallingTree.localPosition.y - baseHeight;
-            collider.radius = Mathf.Min(collider.radius, stumpHeight * 0.5f);
-            collider.height = stumpHeight;
-            collider.center = Vector3.up * (baseHeight + stumpHeight * 0.5f);
+            trunk.radius = Mathf.Min(trunk.radius, stumpHeight * 0.5f);
+            trunk.height = stumpHeight;
+            trunk.center = Vector3.up * (baseHeight + stumpHeight * 0.5f);
         }
 
         private void Update()
         {
+            if (growth > 0)
+            {
+                growth = Mathf.Min(1, growth + Time.deltaTime / GrowDuration);
+                float height = Mathf.SmoothStep(.09f, 1, growth);
+                float spread = Mathf.SmoothStep(.09f, 1, Mathf.Sqrt(growth));
+                fallingTree.localScale = new Vector3(spread,height,spread);
+                if (growth >= 1)
+                {
+                    trunk.height = originalHeight;
+                    trunk.radius = originalRadius;
+                    trunk.center = originalCenter;
+                    growth = fallTime = 0;
+                    hits = 0;
+                }
+                return;
+            }
             if (hits != 3 || fallTime >= FallDuration)
                 return;
 
@@ -78,9 +123,9 @@ namespace BeachPrototype
             fallingTree.gameObject.SetActive(false);
             if (rewardInventory == null)
                 return;
-            int total = rewardInventory.Add(BeachResource.Planks, BoardsPerPalm);
+            int total = rewardInventory.Add(BeachResource.Planks, boards);
             if (rewardNotice != null)
-                rewardNotice.ShowNotice(BeachResource.Planks, BoardsPerPalm, total);
+                rewardNotice.ShowNotice(BeachResource.Planks, boards, total);
         }
     }
 }

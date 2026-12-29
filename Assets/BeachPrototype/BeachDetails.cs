@@ -132,6 +132,45 @@ namespace BeachPrototype
                 Oval(Gold,s*.019f,2.04f,-.325f,.027f,.008f,.006f,s*32);
         }
 
+        internal void Grove(BeachChoppablePalm[] palms)
+        {
+            foreach (var palm in palms)
+            {
+                var crown = palm.transform.Find("Falling palm/Crown");
+                if (!crown) continue;
+                int count = palm.Boards + 1;
+                for(int j=0;j<count;j++)
+                {
+                    float a = j * Mathf.PI * 2 / count;
+                    float x = Mathf.Cos(a)*.265f, z = Mathf.Sin(a)*.265f;
+                    Oval(j%2==0?Pine:Timber,x,-.21f-.075f*(j%2),z,.159f,.206f,.157f,
+                        -x*82,0,z*82);
+                    Oval(Fern,x,-.058f,z,.13f,.073f,.124f);
+                }
+                Bake("Coconuts",Vector3.zero).SetParent(crown,false);
+            }
+            // Cluster the understory separately so a felled palm leaves the flowers intact.
+            foreach (var palm in palms)
+            {
+                Vector3 p = palm.transform.position;
+                for(int i=0;i<3;i++)
+                {
+                    float a = p.x + i*2.4f;
+                    Vector3 q = Ground(p.x+1.47f*Mathf.Cos(a),p.z+1.47f*Mathf.Sin(a));
+                    if (q.y < .45f) continue;
+                    Foliage(q,.53f+.11f*i,i);
+                    for(int j=0;j<3;j++)
+                    {
+                        Vector3 basePoint=q+new Vector3(.14f*(j-1),0,.085f*Mathf.Cos(j+a));
+                        float h=.37f+.17f*Mathf.Sin(a+j);
+                        Box(Fern,basePoint.x,q.y+h*.5f,basePoint.z,.015f,h,.015f);
+                        Bloom(basePoint+Vector3.up*h,.092f+.014f*j,j+i*3);
+                    }
+                }
+            }
+            if (vertices.Count > 0) Bake("Wild hibiscus",Vector3.zero);
+        }
+
         private void Foliage(Vector3 p, float size, int seed)
         {
             for(int j=0;j<7;j++)

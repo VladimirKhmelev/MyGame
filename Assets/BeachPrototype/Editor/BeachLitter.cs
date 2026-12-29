@@ -27,12 +27,12 @@ namespace BeachPrototype.Editor
 
         private static readonly Color32[] LitterPalette =
         {
-            new Color32(66, 162, 162, 255), new Color32(181, 190, 188, 255),
-            new Color32(178, 58, 45, 255), new Color32(230, 215, 176, 255),
-            new Color32(149, 109, 70, 255), new Color32(96, 142, 71, 255),
-            new Color32(215, 220, 213, 255), new Color32(137, 83, 145, 255),
-            new Color32(217, 159, 58, 255), new Color32(57, 108, 166, 255),
-            new Color32(65, 66, 65, 255), new Color32(174, 91, 28, 255)
+            new Color32(49, 191, 181, 255), new Color32(177, 201, 202, 255),
+            new Color32(225, 76, 52, 255), new Color32(255, 227, 170, 255),
+            new Color32(142, 83, 45, 255), new Color32(101, 175, 70, 255),
+            new Color32(255, 246, 216, 255), new Color32(177, 112, 174, 255),
+            new Color32(255, 179, 44, 255), new Color32(30, 94, 125, 255),
+            new Color32(45, 54, 60, 255), new Color32(199, 110, 30, 255)
         };
 
         [MenuItem(LitterMenuPath, true)]
@@ -113,7 +113,7 @@ namespace BeachPrototype.Editor
                         RaycastHit ground = FindLitterGround(sand, decor, occupied, sector, item, random);
                         Quaternion rotation = Quaternion.FromToRotation(Vector3.up, ground.normal)
                             * Quaternion.AngleAxis(Range(random, 0f, 360f), Vector3.up);
-                        float scale = Range(random, 0.78f, 1.28f);
+                        float scale = Range(random, 1.02f, 1.38f);
 
                         positions[item] = (ground.point + ground.normal * 0.009f, rotation, scale, kinds[templateIndex]);
                         occupied.Add(ground.point);
@@ -333,22 +333,19 @@ namespace BeachPrototype.Editor
             switch (kind)
             {
                 case LitterKind.GlassBottle:
-                    AddLitterTube(mesh, 8,
-                        new[] { -0.16f, -0.135f, -0.055f, 0.045f, 0.095f, 0.13f, 0.16f },
-                        new[] { 0.041f, 0.047f, 0.045f, 0.046f, 0.036f, 0.017f, 0.021f },
-                        new[] { LitterColor.Amber, LitterColor.Amber, LitterColor.Brown,
-                            LitterColor.Amber, LitterColor.Amber, LitterColor.Brown }, 0.047f,
-                        LitterColor.Brown);
-                    break;
                 case LitterKind.Bottle:
-                    AddLitterTube(mesh, 8,
-                        new[] { -0.16f, -0.135f, -0.055f, 0.045f, 0.095f, 0.13f, 0.16f },
-                        new[] { 0.041f, 0.047f, 0.045f, 0.046f, 0.036f, 0.017f, 0.021f },
-                        new[] { LitterColor.Turquoise, LitterColor.Turquoise, LitterColor.Cream,
-                            LitterColor.Turquoise, LitterColor.Turquoise, LitterColor.Blue }, 0.047f);
+                    bool glass = kind == LitterKind.GlassBottle;
+                    var body = glass ? LitterColor.Amber : LitterColor.Turquoise;
+                    var trim = glass ? LitterColor.Brown : LitterColor.Blue;
+                    AddLitterTube(mesh, 16,
+                        new[] {-.17f,-.163f,-.143f,-.126f,-.106f,-.089f,-.077f,.011f,.023f,.057f,.076f,.096f,.141f,.144f,.166f},
+                        new[] {.043f,.055f,.055f,.051f,.054f,.054f,.054f,.054f,.054f,.054f,.046f,.022f,.021f,.026f,.026f},
+                        new[] {trim,body,body,body,body,trim,LitterColor.Cream,trim,body,body,body,body,trim,
+                            glass ? LitterColor.Gold : LitterColor.Red},.055f);
+                    Medallion(mesh,.111f,-.034f,.028f,trim);
                     break;
                 case LitterKind.Can:
-                    AddLitterTube(mesh, 9,
+                    AddLitterTube(mesh, 16,
                         new[] { -0.088f, -0.071f, -0.019f, 0.027f, 0.071f, 0.087f },
                         new[] { 0.042f, 0.047f, 0.039f, 0.046f, 0.048f, 0.043f },
                         new[] { LitterColor.Silver, LitterColor.Red, LitterColor.Cream, LitterColor.Red,
@@ -356,6 +353,9 @@ namespace BeachPrototype.Editor
                     LitterQuad(mesh, LitterColor.Dark, new Vector3(-0.013f, 0.040f, 0.088f),
                         new Vector3(0.010f, 0.039f, 0.088f), new Vector3(0.015f, 0.057f, 0.088f),
                         new Vector3(-0.013f, 0.061f, 0.088f));
+                    AddLitterTube(mesh,16,new[]{-.091f,-.085f},new[]{.044f,.044f},
+                        new[]{LitterColor.White},.046f,LitterColor.Silver);
+                    Medallion(mesh,.093f,.005f,.023f,LitterColor.Red);
                     break;
                 case LitterKind.Cup:
                     AddLitterTube(mesh, 10,
@@ -363,6 +363,11 @@ namespace BeachPrototype.Editor
                         new[] { 0.041f, 0.042f, 0.051f, 0.057f, 0.065f, 0.058f },
                         new[] { LitterColor.Cream, LitterColor.Cream, LitterColor.Brown, LitterColor.Cream,
                             LitterColor.White }, 0.058f, LitterColor.Dark);
+                    AddLitterTube(mesh,16,new[]{.094f,.103f,.11f},new[]{.062f,.061f,.05f},
+                        new[]{LitterColor.White,LitterColor.Cream},.058f,LitterColor.White);
+                    AddLitterTube(mesh,8,new[]{.11f,.141f,.155f,.195f},new[]{.009f,.009f,.009f,.009f},
+                        new[]{LitterColor.Red,LitterColor.White,LitterColor.Red},.058f,LitterColor.Dark);
+                    Medallion(mesh,.114f,.021f,.029f,LitterColor.Turquoise);
                     break;
                 case LitterKind.Carton:
                     AddLitterBox(mesh, new Vector3(-0.062f, 0f, -0.097f), new Vector3(0.062f, 0.09f, 0.071f),
@@ -370,11 +375,13 @@ namespace BeachPrototype.Editor
                     LitterQuad(mesh, LitterColor.Cream, new Vector3(-0.062f, 0.09f, 0.071f),
                         new Vector3(-0.053f, 0.048f, 0.119f), new Vector3(0.063f, 0.050f, 0.119f),
                         new Vector3(0.062f, 0.09f, 0.071f));
-                    AddLitterBox(mesh, new Vector3(-0.031f, 0.09f, -0.064f), new Vector3(0.006f, 0.103f, -0.029f),
-                        LitterColor.White, LitterColor.White);
+                    Medallion(mesh,.092f,.014f,.039f,LitterColor.Green);
+                    Medallion(mesh,.092f,-.063f,.018f,LitterColor.Blue);
                     break;
                 case LitterKind.Bag:
                     AddLitterSheet(mesh, new Vector2(0.155f, 0.175f), LitterColor.Violet, LitterColor.White);
+                    LitterQuad(mesh,LitterColor.Violet,new(-.125f,.028f,.23f),new(-.13f,.028f,.25f),
+                        new(.115f,.036f,.247f),new(.11f,.036f,.226f));
                     LitterQuad(mesh, LitterColor.Violet, new Vector3(-0.14f, 0.014f, 0.11f),
                         new Vector3(-0.13f, 0.028f, 0.25f), new Vector3(-0.105f, 0.030f, 0.25f),
                         new Vector3(-0.094f, 0.018f, 0.13f));
@@ -443,34 +450,62 @@ namespace BeachPrototype.Editor
             var b = new Vector3(-size.x, 0.018f, size.y);
             var c = new Vector3(size.x, 0.021f, size.y * 0.77f);
             var d = new Vector3(size.x * 0.88f, 0.010f, -size.y * 0.91f);
-            var crease = new Vector3(-size.x * 0.17f, size.x * 0.33f, -size.y * 0.08f);
-            LitterTriangle(mesh, body, a, b, crease);
-            LitterTriangle(mesh, stripe, b, c, crease);
-            LitterTriangle(mesh, body, c, d, crease);
-            LitterTriangle(mesh, body, d, a, crease);
+            Vector3 Point(float u,float v)
+            {
+                var p = Vector3.Lerp(Vector3.Lerp(a,d,u),Vector3.Lerp(b,c,u),v);
+                p.y += size.x*(.32f*Mathf.Sin(u*Mathf.PI)*Mathf.Sin(v*Mathf.PI)
+                    + .049f*Mathf.Sin(22*u+5*v)+.033f*Mathf.Cos(15*v-3*u));
+                return p;
+            }
+            for(int j=0;j<8;j++)
+            for(int i=0;i<8;i++)
+            {
+                float u=i/8f,v=j/8f;
+                var color=j==1 || j==6 ? stripe : i>=3 && i<=4 && j>=3 && j<=4 ? LitterColor.White : body;
+                LitterQuad(mesh,color,Point(u,v),Point(u,v+.125f),Point(u+.125f,v+.125f),Point(u+.125f,v));
+            }
+        }
+
+        private static void Medallion(FacetedMesh mesh,float y,float z,float radius,LitterColor rim)
+        {
+            Vector3 c=new Vector3(0,y,z);
+            for(int i=0;i<12;i++)
+            {
+                Vector3 a=Direction(i*Mathf.PI/6)*radius,b=Direction((i+1)*Mathf.PI/6)*radius;
+                LitterQuad(mesh,rim,c+a,c+a*.73f,c+b*.73f,c+b);
+                LitterTriangle(mesh,i%2==0?LitterColor.Gold:LitterColor.White,c,c+b*.73f,c+a*.73f);
+            }
         }
 
         private static void AddLitterTray(FacetedMesh mesh)
         {
-            var rim = new[]
+            const int count = 24;
+            var rim = new Vector3[count];
+            var bottom = new Vector3[count];
+            for (int i=0;i<count;i++)
             {
-                new Vector3(-0.14f, 0.032f, -0.091f), new Vector3(-0.14f, 0.032f, 0.091f),
-                new Vector3(0.14f, 0.032f, 0.091f), new Vector3(0.14f, 0.032f, -0.091f)
-            };
-            Vector3[] baseInside = rim.Select(point => new Vector3(point.x * 0.74f, 0.007f, point.z * 0.70f)).ToArray();
-            LitterQuad(mesh, LitterColor.Cream, baseInside[0], baseInside[1], baseInside[2], baseInside[3]);
-            for (int corner = 0; corner < 4; corner++)
-            {
-                int next = (corner + 1) % 4;
-                LitterQuad(mesh, LitterColor.White, rim[corner], rim[next], baseInside[next], baseInside[corner]);
-                LitterQuad(mesh, LitterColor.Cream, rim[next], rim[corner],
-                    baseInside[corner] - Vector3.up * 0.007f, baseInside[next] - Vector3.up * 0.007f);
+                float a = -(i/6*90+i%6*18)*Mathf.Deg2Rad;
+                float x=i<6 || i>=18 ? .115f : -.115f;
+                float z=i<12 ? -.067f : .067f;
+                rim[i]=new Vector3(x+.026f*Mathf.Cos(a),.039f,z+.026f*Mathf.Sin(a));
+                bottom[i]=Vector3.Scale(rim[i],new Vector3(.82f,.16f,.74f));
             }
+            for(int i=0;i<count;i++)
+            {
+                int j=(i+1)%count;
+                LitterTriangle(mesh,LitterColor.Cream,Vector3.up*.006f,bottom[i],bottom[j]);
+                LitterQuad(mesh,LitterColor.White,rim[i],rim[j],bottom[j],bottom[i]);
+                LitterQuad(mesh,LitterColor.Turquoise,rim[j],rim[i],bottom[i]-Vector3.up*.004f,bottom[j]-Vector3.up*.004f);
+            }
+            for(int i=-1;i<=1;i++)
+                AddLitterBox(mesh,new(-.088f,.006f,i*.03f-.004f),new(.088f,.013f,i*.03f+.004f),
+                    LitterColor.Cream,LitterColor.White);
         }
 
         private static void AddLitterCap(FacetedMesh mesh)
         {
-            const int sides = 12;
+            Medallion(mesh,.030f,0,.033f,LitterColor.White);
+            const int sides = 24;
             for (int i = 0; i < sides; i++)
             {
                 Vector3 a = Direction(i * 2f * Mathf.PI / sides);

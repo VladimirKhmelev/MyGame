@@ -114,7 +114,7 @@ namespace BeachPrototype
             int row = 0;
             foreach (BeachResource resource in Enum.GetValues(typeof(BeachResource)))
             {
-                float y = 76f + row * 41f;
+                float y = 72f + row * 37f;
                 if (row % 2 == 0)
                     BeachHotbar.AddImage(PlaceRect("Resource row", panel, 24f, y, 420f, 37f),
                         new Color32(51, 74, 67, 140));

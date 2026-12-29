@@ -40,7 +40,7 @@ namespace BeachPrototype
             RectTransform prompt = BeachHotbar.CreateRect("Palm chopping prompt", hotbar.Hud);
             prompt.anchorMin = prompt.anchorMax = new Vector2(0.5f, 0.5f);
             prompt.anchoredPosition = new Vector2(0f, -30f);
-            prompt.sizeDelta = new Vector2(240f, 30f);
+            prompt.sizeDelta = new Vector2(460f, 30f);
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             hint = BeachHotbar.AddText("Hint", prompt, font, "ЛКМ — рубить", 18, Vector2.zero, Vector2.one);
             hint.enabled = false;
@@ -57,8 +57,9 @@ namespace BeachPrototype
         {
             bool canSwing = !player.ToolsBlocked && Cursor.lockState == CursorLockMode.Locked
                 && !(Keyboard.current?.escapeKey.wasPressedThisFrame ?? false)
-                && hotbar.isActiveAndEnabled && hotbar.SelectedTool == BeachHotbar.Tool.Axe;
-            if (!canSwing)
+                && hotbar.isActiveAndEnabled;
+            bool axe = hotbar.SelectedTool == BeachHotbar.Tool.Axe;
+            if (!canSwing || (swinging && !axe))
             {
                 EndSwing();
                 hint.enabled = false;
@@ -68,8 +69,19 @@ namespace BeachPrototype
             if (!swinging)
             {
                 pending = FindPalm();
-                hint.enabled = pending != null;
-                if (pending == null || !(Mouse.current?.leftButton.wasPressedThisFrame ?? false))
+                if (pending && pending.CanGrow)
+                {
+                    hint.enabled = true;
+                    hint.text = inventory.Count(BeachResource.Fertilizer) > 0
+                        ? "T — вырастить пальму  •  1 удобрение" : "Удобрение у купца  •  3 макулатуры";
+                    if (Keyboard.current?.tKey.wasPressedThisFrame == true && pending.Plant(inventory))
+                        hint.enabled = false;
+                    return;
+                }
+                hint.enabled = axe && pending && pending.CanChop;
+                if (!hint.enabled) return;
+                hint.text = $"ЛКМ — рубить  •  {pending.Boards} доски";
+                if (!(Mouse.current?.leftButton.wasPressedThisFrame ?? false))
                     return;
                 swinging = true;
                 impactPassed = false;
@@ -103,7 +115,7 @@ namespace BeachPrototype
             Ray ray = view.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             return Physics.Raycast(ray, out RaycastHit hit, Reach, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore)
-                && hit.collider.TryGetComponent(out BeachChoppablePalm palm) && palm.CanChop ? palm : null;
+                && hit.collider.TryGetComponent(out BeachChoppablePalm palm) ? palm : null;
         }
 
         private void EndSwing()

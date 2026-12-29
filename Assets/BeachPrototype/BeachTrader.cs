@@ -15,7 +15,8 @@ namespace BeachPrototype
         {
             (Key.C, BeachResource.PlasticWaste, "3 пластиковых отхода  →  1 пластик"),
             (Key.V, BeachResource.RecycledPlastic, "2 пластика  →  1 верёвка"),
-            (Key.G, BeachResource.Glass, "2 стеклобоя  →  1 верёвка")
+            (Key.G, BeachResource.Glass, "2 стеклобоя  →  1 верёвка"),
+            (Key.H, BeachResource.PaperWaste, "3 макулатуры  →  1 удобрение для пальмы")
         };
 
         private readonly Image[] rows = new Image[Offers.Length];
@@ -50,7 +51,7 @@ namespace BeachPrototype
             overlay = shade.gameObject;
             var panel = BeachHotbar.CreateRect("Shore market",shade);
             panel.anchorMin = panel.anchorMax = Vector2.one * .5f;
-            panel.sizeDelta = new Vector2(560,464);
+            panel.sizeDelta = new Vector2(560,552);
             BeachHotbar.AddImage(panel,new Color32(20,43,43,252));
             AddLabel("Лавка у берега",panel,font,27,26,13,500,40,TextAnchor.MiddleLeft).color = Gold;
             stock = AddLabel("",panel,font,16,27,56,510,28,TextAnchor.MiddleLeft);
@@ -63,10 +64,10 @@ namespace BeachPrototype
                 AddLabel(Offers[i].title,row,font,19,70,7,435,33,TextAnchor.MiddleLeft);
                 balances[i] = AddLabel("",row,font,16,70,39,435,30,TextAnchor.MiddleLeft);
             }
-            feedback = AddLabel("",panel,font,17,20,367,520,39,TextAnchor.MiddleCenter);
+            feedback = AddLabel("",panel,font,17,20,455,520,39,TextAnchor.MiddleCenter);
             feedback.color = Gold;
             AddLabel("ЛКМ или клавиша — обменять     •     E / Esc — уйти",panel,font,16,
-                12,411,536,34,TextAnchor.MiddleCenter).color = Muted;
+                12,499,536,34,TextAnchor.MiddleCenter).color = Muted;
             overlay.SetActive(false);
         }
 
@@ -121,7 +122,7 @@ namespace BeachPrototype
                 if (!keys[offer.key].wasPressedThisFrame && !(hover && mouse.leftButton.wasPressedThisFrame))
                     continue;
                 feedback.text = bag.TryRecycle(offer.source)
-                    ? (offer.source == BeachResource.PlasticWaste ? "+1 переработанный пластик" : "+1 верёвка")
+                    ? "+1 " + BeachInventory.DisplayName(BeachInventory.Recipe(offer.source).result)
                     : "Не хватает ресурса — " + BeachInventory.DisplayName(offer.source);
                 Refresh();
                 break;
@@ -130,12 +131,12 @@ namespace BeachPrototype
 
         private void Refresh()
         {
-            stock.text = $"Переработанный пластик   {bag.Count(BeachResource.RecycledPlastic)}     •     Верёвки   {bag.Count(BeachResource.Rope)}";
+            stock.text = $"Пластик   {bag.Count(BeachResource.RecycledPlastic)}     •     Верёвки   {bag.Count(BeachResource.Rope)}     •     Удобрение   {bag.Count(BeachResource.Fertilizer)}";
             for (int i=0; i<Offers.Length; i++)
             {
                 var source = Offers[i].source;
                 int count = bag.Count(source);
-                int missing = (source == BeachResource.PlasticWaste ? 3 : 2) - count;
+                int missing = BeachInventory.Recipe(source).cost - count;
                 balances[i].text = $"В наличии {count}    •    " + (missing > 0 ? $"Не хватает {missing}" : "Можно обменять");
                 balances[i].color = missing > 0 ? Muted : Mint;
             }

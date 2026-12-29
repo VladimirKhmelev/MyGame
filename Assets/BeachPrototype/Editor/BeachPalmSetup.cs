@@ -48,8 +48,6 @@ namespace BeachPrototype.Editor
             if (stems.Length != 12)
                 throw new InvalidOperationException("Expected 12 generated palms before installing chopping.");
 
-            const int first = 0;
-            const int second = 4;
             string originalAsset = folder + "/Beach Geometry.asset";
             string palmAsset = folder + "/" + PalmAssetName;
             string[] names = { "Palm Trunks", "Sunlit Palm Fronds", "Palm Frond Undersides" };
@@ -64,16 +62,9 @@ namespace BeachPrototype.Editor
 
             var stored = AssetDatabase.LoadAllAssetsAtPath(palmAsset).OfType<Mesh>()
                 .ToDictionary(mesh => mesh.name);
-            var trunks = new FacetedMesh();
-            var leaves = new FacetedMesh();
-            var folded = new FacetedMesh();
-            for (int i = 0; i < stems.Length; i++)
-                if (i != first && i != second)
-                    BuildPalm(new Random(28473 + i), stems[i].localPosition + Vector3.up * PalmBaseHeight,
-                        trunks, leaves, folded);
-            filters[0].sharedMesh = SaveMesh("Remaining palm trunks", trunks);
-            filters[1].sharedMesh = SaveMesh("Remaining palm fronds", leaves);
-            filters[2].sharedMesh = SaveMesh("Remaining folded fronds", folded);
+            // The original combined renderers remain material references for visual refreshes.
+            foreach (MeshFilter filter in filters)
+                filter.GetComponent<MeshRenderer>().enabled = false;
 
             const string cutMaterialName = "Fresh cut wood";
             Material wood = AssetDatabase.LoadAllAssetsAtPath(palmAsset).OfType<Material>()
@@ -85,8 +76,7 @@ namespace BeachPrototype.Editor
                 EditorUtility.SetDirty(wood);
             }
 
-            BuildChoppablePalm(first);
-            BuildChoppablePalm(second);
+            for (int i = 0; i < stems.Length; i++) BuildChoppablePalm(i);
             GameObject player = FindRoot(scene, "First Person Player");
             if (!player.TryGetComponent<BeachPalmChopper>(out _))
                 player.AddComponent<BeachPalmChopper>();
@@ -117,13 +107,15 @@ namespace BeachPrototype.Editor
                 var shadedFronds = new FacetedMesh();
                 var stump = new FacetedMesh();
                 var cap = new FacetedMesh();
+                int boards = 2 + (index + 2) % 3;
                 var cut = BuildPalm(new Random(28473 + index), Vector3.up * PalmBaseHeight,
-                    trunk, fronds, shadedFronds, stump, cap);
+                    trunk, fronds, shadedFronds, stump, cap, boards);
                 string prefix = $"Palm {index + 1:00} ";
 
                 Transform falling = Child(stem, "Falling palm");
                 falling.localPosition = cut.center;
                 falling.localRotation = Quaternion.identity;
+                Child(falling, "Crown").localPosition = cut.crown - cut.center;
                 Surface(falling, "Trunk", SaveMesh(prefix + "trunk", trunk), materials[0], -cut.center);
                 Surface(falling, "Fronds", SaveMesh(prefix + "fronds", fronds), materials[1], -cut.center);
                 Surface(falling, "Folded fronds", SaveMesh(prefix + "folded fronds", shadedFronds), materials[2], -cut.center);
@@ -149,7 +141,8 @@ namespace BeachPrototype.Editor
                 BeachChoppablePalm palm = stem.GetComponent<BeachChoppablePalm>();
                 if (palm == null)
                     palm = stem.gameObject.AddComponent<BeachChoppablePalm>();
-                palm.Configure(falling, notch, firstNotch, secondNotch, stumpTop, PalmBaseHeight);
+                palm.Configure(falling, notch, firstNotch, secondNotch, stumpTop, PalmBaseHeight, boards);
+                EditorUtility.SetDirty(palm);
             }
         }
 

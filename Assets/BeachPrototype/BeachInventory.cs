@@ -13,7 +13,8 @@ namespace BeachPrototype
         RecycledPlastic = 4,
         Rope = 5,
         Planks = 6,
-        Stone = 7
+        Stone = 7,
+        Fertilizer = 8
     }
 
     [DisallowMultipleComponent]
@@ -35,6 +36,7 @@ namespace BeachPrototype
             BeachResource.Rope => "Верёвка",
             BeachResource.Planks => "Доски",
             BeachResource.Stone => "Камни",
+            BeachResource.Fertilizer => "Удобрение",
             _ => resource.ToString()
         };
 
@@ -60,15 +62,30 @@ namespace BeachPrototype
             return true;
         }
 
+        internal bool UseFertilizer()
+        {
+            int count = Count(BeachResource.Fertilizer);
+            if (count < 1) return false;
+            quantities[BeachResource.Fertilizer] = count - 1;
+            QuantityChanged?.Invoke(BeachResource.Fertilizer, count - 1);
+            return true;
+        }
+
+        internal static (int cost, BeachResource result) Recipe(BeachResource source) => source switch
+        {
+            BeachResource.PlasticWaste => (3, BeachResource.RecycledPlastic),
+            BeachResource.RecycledPlastic or BeachResource.Glass => (2, BeachResource.Rope),
+            BeachResource.PaperWaste => (3, BeachResource.Fertilizer),
+            _ => default
+        };
+
         internal bool TryRecycle(BeachResource source)
         {
-            if (source != BeachResource.PlasticWaste && source != BeachResource.RecycledPlastic
-                && source != BeachResource.Glass) return false;
-            bool plastic = source == BeachResource.PlasticWaste;
-            int remaining = Count(source) - (plastic ? 3 : 2);
-            if (remaining < 0) return false;
+            var (cost, result) = Recipe(source);
+            int remaining = Count(source) - cost;
+            if (cost == 0 || remaining < 0) return false;
             quantities[source] = remaining;
-            Add(plastic ? BeachResource.RecycledPlastic : BeachResource.Rope, 1);
+            Add(result, 1);
             QuantityChanged?.Invoke(source, remaining);
             return true;
         }

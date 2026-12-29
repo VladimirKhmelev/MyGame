@@ -73,15 +73,15 @@ namespace BeachPrototype.Editor
             }
         }
 
-        private static (Vector3 center, float radius) BuildPalm(Random random, Vector3 ground, FacetedMesh trunks,
-            FacetedMesh leaves, FacetedMesh leafShadows, FacetedMesh stump = null, FacetedMesh stumpTop = null)
+        private static (Vector3 center, float radius, Vector3 crown) BuildPalm(Random random, Vector3 ground, FacetedMesh trunks,
+            FacetedMesh leaves, FacetedMesh leafShadows, FacetedMesh stump = null, FacetedMesh stumpTop = null, int boards = 3)
         {
-            float height = Range(random, 4.3f, 6.7f);
-            Vector3 lean = Direction(Range(random, 0f, 2f * Mathf.PI)) * Range(random, 0.75f, 1.9f);
+            float height = 3.95f + (boards-2)*1.6f + Range(random,-.32f,.32f);
+            Vector3 lean = Direction(Range(random, 0f, 2f * Mathf.PI)) * Range(random, .65f, 1.7f) * (boards*.34f);
             float twist = Range(random, 0f, Mathf.PI);
-            const int trunkSides = 9;
+            const int trunkSides = 12;
             const int trunkRings = 18;
-            const int cutRing = 2;
+            int cutRing = boards == 2 ? 3 : 2;
             Vector3 cutCenter = Vector3.zero;
             float cutRadius = 0f;
             var rings = new Vector3[trunkRings + 1, trunkSides];
@@ -89,8 +89,8 @@ namespace BeachPrototype.Editor
             {
                 float t = ring / (float)trunkRings;
                 Vector3 center = ground + Vector3.up * (t * height) + lean * (t * t);
-                float radius = Mathf.Lerp(0.23f, 0.12f, t) + 0.07f * Mathf.Exp(-10f * t)
-                    + (ring % 3 == 0 ? 0.012f : 0f);
+                float radius = Mathf.Lerp(.23f,.105f,t) * (1f + .17f*(boards-3)) + .106f * Mathf.Exp(-10f * t)
+                    + (ring % 2 == 0 ? .019f : 0f) + .105f*Mathf.Pow(t,15);
                 if (ring == cutRing)
                 {
                     cutCenter = center;
@@ -120,20 +120,22 @@ namespace BeachPrototype.Editor
                     stumpTop.Triangle(cutCenter, rings[cutRing, (side + 1) % trunkSides], rings[cutRing, side]);
 
             Vector3 crown = ground + Vector3.up * height + lean;
-            const int frondCount = 17;
-            const int frondSegments = 22;
+            int frondCount = 10 + 3*boards;
+            const int frondSegments = 24;
             for (int frond = 0; frond < frondCount; frond++)
             {
                 Vector3 forward = Direction(twist + frond * 2.40f + Range(random, -0.15f, 0.15f));
                 Vector3 side = Vector3.Cross(Vector3.up, forward);
-                bool lowerFrond = frond < 8;
-                bool spear = frond >= 14;
+                bool lowerFrond = frond < frondCount/2;
+                bool spear = frond >= frondCount-3;
                 float length = lowerFrond ? Range(random, 2.55f, 3.42f)
                     : spear ? Range(random, 0.85f, 1.48f) : Range(random, 1.95f, 2.85f);
-                float width = Range(random, 0.45f, 0.65f) * (spear ? 0.61f : 1f);
+                length *= boards == 2 ? .74f : boards == 4 ? 1.17f : 1f;
+                float width = Range(random, .49f, .68f) * (spear ? 0.61f : 1f);
                 float tipHeight = lowerFrond ? Range(random, -1.84f, -0.84f)
                     : spear ? Range(random, 1.06f, 1.58f) : Range(random, -0.35f, 0.63f);
-                float sweep = Range(random, -0.48f, 0.48f);
+                tipHeight *= boards == 2 ? .65f : boards == 4 ? 1.28f : 1f;
+                float sweep = Range(random, -.68f, .68f);
                 float arch = Range(random, 0.65f, 1.02f);
                 Vector3 previousRidge = crown;
                 Vector3 previousLeft = crown;
@@ -145,8 +147,9 @@ namespace BeachPrototype.Editor
                         + Vector3.up * (arch * Mathf.Sin(Mathf.PI * t) + tipHeight * t);
                     float edge = segment == frondSegments ? 0f
                         : Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.8f) * (1.18f - 0.36f * t) * width;
-                    float leftEdge = edge * (segment % 2 == 0 ? Range(random, 0.35f, 0.85f) : 1f);
-                    float rightEdge = edge * (segment % 2 == 0 ? 1f : Range(random, 0.28f, 0.82f));
+                    int gap = boards == 2 ? 6 : boards == 3 ? 4 : 3;
+                    float leftEdge = edge * (segment % gap == 0 ? Range(random,.24f,.62f) : 1f);
+                    float rightEdge = edge * (segment % gap == 1 ? Range(random,.28f,.72f) : 1f);
                     Vector3 left = ridge - side * leftEdge - Vector3.up * (leftEdge * 0.55f)
                         + forward * (leftEdge * 0.74f);
                     Vector3 right = ridge + side * rightEdge - Vector3.up * (rightEdge * 0.63f)
@@ -166,7 +169,7 @@ namespace BeachPrototype.Editor
                 }
             }
 
-            return (cutCenter, cutRadius);
+            return (cutCenter, cutRadius, crown);
         }
 
         private static void AddPalmCollider(Vector3 ground, Transform parent)
