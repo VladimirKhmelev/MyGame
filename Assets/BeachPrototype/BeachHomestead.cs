@@ -7,7 +7,8 @@ namespace BeachPrototype
     internal sealed class BeachHomestead : System.IDisposable
     {
         private const int Post=0, Timber=1, Pine=2, Cream=3, Sea=4, Blue=5, Tile=6, Coral=7,
-            Glass=8, Leaf=9, Lime=10, Earth=11, Gold=12, Shade=13, Gray=14, Moss=15, Rock=16;
+            Glass=8, Leaf=9, Lime=10, Earth=11, Gold=12, Shade=13, Gray=14, Moss=15, Rock=16,
+            Skin=17, Linen=18;
         private const int TileSize = 64;
         private readonly Texture2D palette;
         private readonly Material material;
@@ -34,7 +35,7 @@ namespace BeachPrototype
                 new(67,145,128,255), new(27,78,78,255), new(139,62,46,255), new(215,103,63,255),
                 new(107,207,225,255), new(48,137,68,255), new(163,205,61,255), new(82,48,35,255),
                 new(255,188,42,255), new(33,47,51,255), new(126,113,91,255), new(102,116,54,255),
-                new(157,157,150,255)
+                new(157,157,150,255), new(204,133,91,255), new(244,239,210,255)
             };
             palette = new Texture2D(colors.Length*TileSize, TileSize, TextureFormat.RGBA32, false);
             var pixels = new Color32[palette.width*TileSize];
@@ -159,6 +160,80 @@ namespace BeachPrototype
                 Box(i%3==0?Leaf:Moss,x+.16f*Mathf.Sin(a),y+.14f,z+.16f*Mathf.Cos(a),
                     .105f,.45f+.16f*Mathf.Sin(a),.045f,0,a*Mathf.Rad2Deg,32+i*4);
             }
+        }
+
+        internal Transform TradingPost()
+        {
+            Vector3 origin = Ground(10.65f,-17.35f);
+            Box(Post,0,-.17f,0,2.52f,.62f,1.58f);
+            for(int j=0;j<5;j++)
+                Box(j%2==0?Timber:Post,0,.09f-j*.128f,-.814f,2.56f,.117f,.07f);
+            for(int i=-5;i<=5;i++)
+                Box(i%2==0?Pine:Timber,i*.23f,.16f,0,.224f,.1f,1.63f);
+            Box(Blue,0,.61f,-.5f,2.34f,.83f,.5f);
+            for(int i=-6;i<=6;i++)
+                Box(Sea,i*.176f,.6f,-.76f,.164f,.72f,.06f);
+            Box(Pine,0,1.04f,-.5f,2.57f,.115f,.72f);
+            Box(Timber,0,.28f,-.8f,2.4f,.12f,.1f);
+            // Two opposing arrows on the counter.
+            foreach(int s in new[]{-1,1})
+            {
+                Box(Linen,0,.62f+s*.084f,-.807f,.66f,.055f,.036f);
+                for(int j=-1;j<=1;j+=2)
+                    Box(Linen,s*.28f,.62f+s*.084f+j*.044f,-.81f,.15f,.052f,.04f,-s*j*40);
+                Box(Post,s*1.14f,1.37f,0,.12f,2.5f,.14f);
+                Box(Post,s*1.14f,-.14f,-.82f,.13f,.72f,.13f);
+                Box(Gold,s*1.14f,1.28f,0,.145f,.12f,.16f);
+                Box(Timber,s*1.14f,2.48f,0,.14f,.12f,1.96f,pitch:-10);
+                Box(Post,s*1.04f,2.22f,-.79f,.025f,.42f,.025f);
+                Box(Gold,s*1.04f,2.02f,-.79f,.17f,.23f,.17f,0,45);
+                Box(Tile,s*1.04f,2.16f,-.79f,.21f,.065f,.21f,0,45);
+            }
+            for(int i=-5;i<=5;i++)
+            {
+                int col=i%2==0?Coral:Linen;
+                Box(col,i*.273f,2.57f,0,.274f,.095f,2.17f,pitch:-10);
+                Box(col,i*.273f,2.29f,-1.05f,.274f,.2f,.07f);
+            }
+            // Salvaged bottles and spools.
+            for(int j=0;j<3;j++)
+            {
+                float x=-1.01f+j*.16f;
+                int col=j==1?Glass:Blue;
+                Box(col,x,1.23f,-.53f,.122f,.275f,.12f);
+                Box(col,x,1.4f,-.53f,.062f,.1f,.062f);
+                Box(Cream,x,1.22f,-.54f,.128f,.075f,.13f);
+                Box(Timber,.83f,1.132f+j*.105f,-.5f,.37f,.03f,.32f);
+                Box(Gold,.83f,1.18f+j*.105f,-.5f,.31f,.078f,.25f);
+            }
+            // A bearded sailor leaning on the worktop.
+            Box(Blue,0,.69f,.22f,.45f,.94f,.32f);
+            Box(Sea,0,1.24f,.1f,.56f,.6f,.37f);
+            Box(Linen,0,1.37f,-.099f,.19f,.32f,.03f);
+            Box(Coral,0,1.54f,.05f,.45f,.084f,.41f);
+            Box(Skin,0,1.784f,.04f,.425f,.435f,.404f);
+            Box(Post,0,1.934f,.064f,.46f,.15f,.44f);
+            Box(Post,0,1.612f,-.088f,.425f,.16f,.246f);
+            Box(Skin,0,1.758f,-.185f,.083f,.073f,.083f);
+            foreach(int s in new[]{-1,1})
+            {
+                Box(Sea,s*.326f,1.36f,.023f,.18f,.33f,.24f,s*18);
+                Box(Skin,s*.37f,1.19f,-.185f,.15f,.146f,.45f,pitch:9);
+                Box(Skin,s*.357f,1.158f,-.45f,.163f,.12f,.18f);
+                Box(Skin,s*.22f,1.78f,.035f,.055f,.1f,.085f);
+                Box(Shade,s*.095f,1.816f,-.169f,.039f,.055f,.018f);
+                Box(Post,s*.09f,1.872f,-.171f,.095f,.023f,.022f,-s*6);
+                Box(Cream,s*.032f,1.649f,-.217f,.068f,.014f,.012f,s*12);
+                Box(Post,s*.069f,1.706f,-.205f,.15f,.046f,.044f,-s*12);
+            }
+            Box(Blue,0,1.982f,-.044f,.53f,.055f,.6f);
+            Box(Linen,0,2.052f,.017f,.477f,.112f,.445f);
+            Box(Gold,0,2.052f,-.215f,.065f,.065f,.02f,45);
+            var stall = Bake("Shore trader",origin);
+            stall.rotation = Quaternion.Euler(0,49,0);
+            Solid(stall,new Vector3(0,.35f,0),new Vector3(2.56f,1.48f,1.61f));
+            Solid(stall,new Vector3(0,1.56f,.04f),new Vector3(.84f,1.04f,.56f));
+            return stall;
         }
 
         internal Transform Ruin(Vector3 origin)

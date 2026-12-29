@@ -66,6 +66,7 @@ namespace BeachPrototype
 
             home = new BeachHomestead(sand);
             home.ScatterStones();
+            home.TradingPost().gameObject.AddComponent<BeachTrader>().Initialize(player, bag, view, hotbar);
             var oldPath = home.Paths(true);
             var path = home.Paths(false);
             Vector3 house = home.Ground(7,-3.4f) + Vector3.up*.03f;

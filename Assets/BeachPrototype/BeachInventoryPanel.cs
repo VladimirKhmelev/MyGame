@@ -47,9 +47,6 @@ namespace BeachPrototype
             {
                 if (keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
                     Close();
-                else if (keyboard.cKey.wasPressedThisFrame) Recycle(BeachResource.PlasticWaste);
-                else if (keyboard.vKey.wasPressedThisFrame) Recycle(BeachResource.RecycledPlastic);
-                else if (keyboard.gKey.wasPressedThisFrame) Recycle(BeachResource.Glass);
                 else if (keyboard.fKey.wasPressedThisFrame)
                 {
                     if (inventory.HasAxe) feedback.text = "Топор уже в слоте 2";
@@ -61,21 +58,14 @@ namespace BeachPrototype
                     else feedback.text = "Нужно 3 камня и 1 верёвка";
                 }
             }
-            else if (keyboard.tabKey.wasPressedThisFrame)
+            else if (!player.ToolsBlocked && keyboard.tabKey.wasPressedThisFrame)
             {
                 restoreCursorLock = Cursor.lockState == CursorLockMode.Locked;
                 player.SetGameplayInputBlocked(true);
                 BeachFirstPerson.SetCursorLock(false);
                 overlay.SetActive(true);
-                feedback.text = "B — показать участки   •   E — улучшить рядом";
+                feedback.text = "Обмен у купца на берегу  •  Подойди и нажми E";
             }
-        }
-
-        private void Recycle(BeachResource source)
-        {
-            feedback.text = inventory.TryRecycle(source)
-                ? (source == BeachResource.PlasticWaste ? "+1 переработанный пластик" : "+1 верёвка")
-                : "Не хватает ресурса — " + BeachInventory.DisplayName(source);
         }
 
         private void OnDisable()
@@ -113,7 +103,7 @@ namespace BeachPrototype
             RectTransform panel = BeachHotbar.CreateRect("Inventory panel", shade);
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = new Vector2(0f, 16f);
-            panel.sizeDelta = new Vector2(468f, 600f);
+            panel.sizeDelta = new Vector2(468f, 540f);
             BeachHotbar.AddImage(panel, new Color32(22, 38, 36, 250));
             BeachHotbar.AddImage(PlaceRect("Header rule", panel, 24f, 64f, 420f, 1f),
                 new Color32(138, 161, 145, 130));
@@ -134,11 +124,11 @@ namespace BeachPrototype
                 row++;
             }
 
-            AddLabel("C    3 пластиковых отхода → 1 пластик\nV    2 пластика → 1 верёвка\nG    2 стеклобоя → 1 верёвка\nF    3 камня + 1 верёвка → каменный топор",
-                panel, font, 17, 36f, 408f, 408f, 102f, TextAnchor.MiddleLeft);
-            feedback = AddLabel("", panel, font, 16, 16f, 510f, 436f, 38f, TextAnchor.MiddleCenter);
+            AddLabel("F    3 камня + 1 верёвка → каменный топор",
+                panel, font, 17, 36f, 408f, 408f, 42f, TextAnchor.MiddleLeft);
+            feedback = AddLabel("", panel, font, 16, 16f, 450f, 436f, 38f, TextAnchor.MiddleCenter);
             feedback.color = Accent;
-            Text footer = AddLabel("Tab / Esc — закрыть", panel, font, 15, 24f, 552f, 420f, 28f,
+            Text footer = AddLabel("Tab / Esc — закрыть", panel, font, 15, 24f, 492f, 420f, 28f,
                 TextAnchor.MiddleCenter);
             footer.color = Muted;
             overlay.SetActive(false);
@@ -152,7 +142,7 @@ namespace BeachPrototype
             label.color = quantity == 0 ? Muted : Accent;
         }
 
-        private static Text AddLabel(string value, Transform parent, Font font, int size,
+        internal static Text AddLabel(string value, Transform parent, Font font, int size,
             float left, float top, float width, float height, TextAnchor alignment)
         {
             RectTransform rect = PlaceRect("Label", parent, left, top, width, height);
@@ -161,7 +151,7 @@ namespace BeachPrototype
             return label;
         }
 
-        private static RectTransform PlaceRect(string name, Transform parent, float left, float top,
+        internal static RectTransform PlaceRect(string name, Transform parent, float left, float top,
             float width, float height)
         {
             RectTransform rect = BeachHotbar.CreateRect(name, parent);
