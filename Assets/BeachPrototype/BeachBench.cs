@@ -14,15 +14,15 @@ namespace BeachPrototype
         private int stage;
         internal bool Busy { get; private set; }
         internal bool Finished => stage == 3;
-        internal string NextStep => stage == 1 ? "собрать каркас" : "закрепить сиденье и спинку";
 
-        internal void Create(Material preview)
+        internal void Create()
         {
             footprint = gameObject.AddComponent<BoxCollider>();
             footprint.enabled = false;
             footprint.center = new Vector3(0, .51f, .05f);
             footprint.size = new Vector3(1.86f, 1.02f, .75f);
-            wood = new Material(preview);
+            wood = new Material(Shader.Find("Universal Render Pipeline/Simple Lit"));
+            wood.SetColor("_SpecColor", Color.black);
             Color32 teak = new Color32(164, 87, 43, 255);
             Color32 honey = new Color32(228, 149, 74, 255);
             Color32 cord = new Color32(244, 211, 142, 255);
@@ -63,7 +63,7 @@ namespace BeachPrototype
                 part.transform.localScale = new Vector3(w, h, d);
                 part.transform.localRotation = Quaternion.Euler(tilt, 0, 0);
                 var renderer = part.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = preview;
+                renderer.sharedMaterial = wood;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 parts.Add((renderer, color));

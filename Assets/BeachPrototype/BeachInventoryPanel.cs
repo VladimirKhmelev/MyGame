@@ -57,7 +57,7 @@ namespace BeachPrototype
                 player.SetGameplayInputBlocked(true);
                 BeachFirstPerson.SetCursorLock(false);
                 overlay.SetActive(true);
-                feedback.text = "B — лавочка после закрытия инвентаря";
+                feedback.text = "B — показать участки   •   E — улучшить рядом";
             }
         }
 

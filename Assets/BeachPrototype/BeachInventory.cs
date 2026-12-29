@@ -36,15 +36,16 @@ namespace BeachPrototype
             _ => resource.ToString()
         };
 
-        internal bool TrySpendBench()
+        internal bool TrySpend(BeachResource first, int amount, BeachResource second, int extra)
         {
-            int boards = Count(BeachResource.Planks);
-            int rope = Count(BeachResource.Rope);
-            if (boards < 3 || rope < 1) return false;
-            quantities[BeachResource.Planks] = boards - 3;
-            quantities[BeachResource.Rope] = rope - 1;
-            QuantityChanged?.Invoke(BeachResource.Planks, boards - 3);
-            QuantityChanged?.Invoke(BeachResource.Rope, rope - 1);
+            if (amount < 0 || extra < 0 || first == second) return false;
+            int left = Count(first) - amount;
+            int rest = Count(second) - extra;
+            if (left < 0 || rest < 0) return false;
+            quantities[first] = left;
+            quantities[second] = rest;
+            if (amount > 0) QuantityChanged?.Invoke(first, left);
+            if (extra > 0) QuantityChanged?.Invoke(second, rest);
             return true;
         }
 

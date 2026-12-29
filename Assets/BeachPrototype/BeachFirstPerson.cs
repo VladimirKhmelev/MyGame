@@ -23,8 +23,7 @@ namespace BeachPrototype
 
         internal bool GameplayInputBlocked => gameplayInputBlocked || resumedFrame == Time.frameCount;
         internal bool Building { get; set; }
-        internal int BuildActionFrame { get; set; } = -1;
-        internal bool ToolsBlocked => GameplayInputBlocked || Building || BuildActionFrame == Time.frameCount;
+        internal bool ToolsBlocked => GameplayInputBlocked || Building;
 
         internal void SetGameplayInputBlocked(bool blocked)
         {
@@ -66,7 +65,7 @@ namespace BeachPrototype
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
 
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && BuildActionFrame != Time.frameCount)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             {
                 SetCursorLock(false);
                 return;

@@ -130,11 +130,6 @@ namespace BeachPrototype
                 -32f * windup + 24f * strike);
         }
 
-        internal void ShowHand(bool visible)
-        {
-            if (hand) hand.gameObject.SetActive(visible);
-        }
-
         internal void ShowMallet(bool visible)
         {
             if (!mallet) return;
