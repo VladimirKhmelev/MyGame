@@ -82,7 +82,7 @@ namespace BeachPrototype
             bench = new GameObject("Shore bench").AddComponent<BeachBench>();
             bench.transform.SetParent(home.Root,false);
             bench.transform.position = seat;
-            bench.Create();
+            bench.Create(home.BenchParts());
             bench.gameObject.SetActive(false);
 
             sites = new[]
@@ -117,7 +117,7 @@ namespace BeachPrototype
 
         private void Update()
         {
-            if (!hint) return;
+            if (!hint || sites == null || !bench) return;
             if (strikeUntil > 0)
             {
                 if (Time.time < strikeUntil)
