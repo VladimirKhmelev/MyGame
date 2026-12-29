@@ -69,7 +69,7 @@ namespace BeachPrototype
                 player = GetComponent<BeachFirstPerson>();
             bool playInput = !player.GameplayInputBlocked && Cursor.lockState == CursorLockMode.Locked
                 && !(Keyboard.current?.escapeKey.wasPressedThisFrame ?? false);
-            bool canPickUp = playInput && hotbar.isActiveAndEnabled && hotbar.SelectedTool == BeachHotbar.Tool.Grabber;
+            bool canPickUp = playInput && !player.ToolsBlocked && hotbar.isActiveAndEnabled && hotbar.SelectedTool == BeachHotbar.Tool.Grabber;
             crosshair.enabled = playInput;
             notice.enabled = playInput && Time.time < noticeUntil;
             if (!canPickUp)

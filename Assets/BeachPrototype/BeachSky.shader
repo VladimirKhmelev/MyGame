@@ -51,6 +51,16 @@ Shader "Beach Prototype/Sky"
                 return saturate(1.0 - d * d);
             }
 
+            // Distant gull silhouettes in angular coordinates, with short flaps between glides.
+            float Gull(float2 p, float phase)
+            {
+                float flap = sin(phase * 6.8) * smoothstep(0.05, 0.82, sin(phase * 1.3));
+                float x = abs(p.x);
+                float arc = x * (1.36 - 1.48 * x + flap * 0.68);
+                float edge = abs(p.y - arc) - (0.055 + 0.09 * (1.0 - x));
+                return 1.0 - smoothstep(-0.05, 0.09, max(edge, x - 1.0));
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 direction = normalize(input.direction);
@@ -88,6 +98,17 @@ Shader "Beach Prototype/Sky"
                         smoothstep(y, y + 0.003, peaks * (0.026 + 0.085 * (jag - 0.4))));
                     ridge = lerp(_Horizon.rgb, ridge, smoothstep(-0.046, 0.055, y));
                     sky = lerp(sky, ridge, smoothstep(y, y + 0.003, h));
+                }
+                float t = _Time.y;
+                float2 flight = float2(cos(t * 0.087), sin(t * 0.087));
+                float2 p = float2(dot(direction.xz, float2(-flight.y, flight.x)),
+                    direction.y - 0.174 - 0.035 * sin(t * 0.39));
+                if (dot(direction.xz, flight) > 0.9 && all(abs(p) < 0.16))
+                {
+                    float flock = Gull(p / 0.023, t)
+                        + Gull((p + float2(0.068, 0.028 + 0.012 * sin(t))) / 0.017, t + 2.3)
+                        + Gull((p + float2(0.108, -0.022 + 0.01 * cos(t))) / 0.015, t + 4.7);
+                    sky = lerp(sky, half3(0.13, 0.22, 0.27), saturate(flock) * 0.82);
                 }
                 return half4(sky, 1.0);
             }

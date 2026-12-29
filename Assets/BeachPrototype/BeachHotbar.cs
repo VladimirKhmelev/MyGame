@@ -28,6 +28,7 @@ namespace BeachPrototype
         private GameObject hud;
         private BeachFirstPerson player;
         private Transform hand;
+        private GameObject mallet;
         private Transform leftJaw;
         private Transform rightJaw;
         private static readonly Vector3 RestHand = new Vector3(0.39f, -0.27f, 0.68f);
@@ -72,7 +73,7 @@ namespace BeachPrototype
         {
             if (player == null)
                 player = GetComponent<BeachFirstPerson>();
-            if (player.GameplayInputBlocked || Cursor.lockState != CursorLockMode.Locked)
+            if (player.ToolsBlocked || Cursor.lockState != CursorLockMode.Locked)
                 return;
 
             Keyboard keyboard = Keyboard.current;
@@ -127,6 +128,19 @@ namespace BeachPrototype
                 + new Vector3(-0.19f, -0.10f, 0.20f) * strike;
             hand.localRotation = Quaternion.Euler(-36f * windup + 32f * strike, -20f * strike,
                 -32f * windup + 24f * strike);
+        }
+
+        internal void ShowHand(bool visible)
+        {
+            if (hand) hand.gameObject.SetActive(visible);
+        }
+
+        internal void ShowMallet(bool visible)
+        {
+            if (!mallet) return;
+            mallet.SetActive(visible);
+            if (models[selectedSlot]) models[selectedSlot].SetActive(!visible);
+            SetAxePose(0, 0);
         }
 
         private void SetPresentationVisible(bool visible)
@@ -210,6 +224,14 @@ namespace BeachPrototype
                 new Vector3(0.173f, 0.093f, 0.053f), Quaternion.Euler(0f, -12f, 14f), toolMaterials[0]);
             AddPart(axe, "Cutting edge", new Vector3(-0.145f, 0.123f, 0.060f),
                 new Vector3(0.038f, 0.105f, 0.044f), Quaternion.Euler(0f, -12f, 14f), toolMaterials[2]);
+
+            mallet = new GameObject("Building mallet");
+            mallet.transform.SetParent(hand, false);
+            AddBar(mallet.transform, "Grip", new Vector3(.10f, -.16f, -.13f),
+                new Vector3(-.06f, .13f, .07f), .04f, toolMaterials[1]);
+            AddPart(mallet.transform, "Head", new Vector3(-.06f, .13f, .07f),
+                new Vector3(.12f, .11f, .21f), Quaternion.Euler(-22, 0, 24), toolMaterials[0]);
+            mallet.SetActive(false);
         }
 
         private Transform CreateJaw(Transform parent, string name, Vector3 hingePosition, Vector3 tip)

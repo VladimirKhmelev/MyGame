@@ -57,6 +57,8 @@ Shader "Beach Prototype/Water"
                 output.positionWS = TransformObjectToWorld(input.positionOS);
                 // Restrict displacement to the densely tessellated shallows.
                 float waveFade = 1.0 - smoothstep(1.10, 1.55, input.uv.x);
+                // Keep swells from flooding isolated pockets on the nearly level beach.
+                waveFade *= lerp(0.25, 1.0, smoothstep(-0.02, 0.42, input.uv.y));
                 float2 xz = output.positionWS.xz;
                 output.positionWS.y += (sin(dot(xz, float2(0.56, 0.42)) - _Time.y * 1.35) * 0.052
                     + sin(dot(xz, float2(-0.31, 1.13)) + _Time.y * 0.93) * 0.025) * waveFade;

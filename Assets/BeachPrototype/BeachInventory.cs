@@ -36,6 +36,31 @@ namespace BeachPrototype
             _ => resource.ToString()
         };
 
+        internal bool TrySpendBench()
+        {
+            int boards = Count(BeachResource.Planks);
+            int rope = Count(BeachResource.Rope);
+            if (boards < 3 || rope < 1) return false;
+            quantities[BeachResource.Planks] = boards - 3;
+            quantities[BeachResource.Rope] = rope - 1;
+            QuantityChanged?.Invoke(BeachResource.Planks, boards - 3);
+            QuantityChanged?.Invoke(BeachResource.Rope, rope - 1);
+            return true;
+        }
+
+        internal bool TryRecycle(BeachResource source)
+        {
+            if (source != BeachResource.PlasticWaste && source != BeachResource.RecycledPlastic
+                && source != BeachResource.Glass) return false;
+            bool plastic = source == BeachResource.PlasticWaste;
+            int remaining = Count(source) - (plastic ? 3 : 2);
+            if (remaining < 0) return false;
+            quantities[source] = remaining;
+            Add(plastic ? BeachResource.RecycledPlastic : BeachResource.Rope, 1);
+            QuantityChanged?.Invoke(source, remaining);
+            return true;
+        }
+
         public int Add(BeachResource resource, int amount)
         {
             if (amount <= 0)

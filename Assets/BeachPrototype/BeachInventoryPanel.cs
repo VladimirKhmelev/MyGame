@@ -18,6 +18,7 @@ namespace BeachPrototype
         private BeachFirstPerson player;
         private GameObject overlay;
         private bool restoreCursorLock;
+        private Text feedback;
 
         private void Start()
         {
@@ -46,6 +47,9 @@ namespace BeachPrototype
             {
                 if (keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
                     Close();
+                else if (keyboard.cKey.wasPressedThisFrame) Recycle(BeachResource.PlasticWaste);
+                else if (keyboard.vKey.wasPressedThisFrame) Recycle(BeachResource.RecycledPlastic);
+                else if (keyboard.gKey.wasPressedThisFrame) Recycle(BeachResource.Glass);
             }
             else if (keyboard.tabKey.wasPressedThisFrame)
             {
@@ -53,7 +57,15 @@ namespace BeachPrototype
                 player.SetGameplayInputBlocked(true);
                 BeachFirstPerson.SetCursorLock(false);
                 overlay.SetActive(true);
+                feedback.text = "B — лавочка после закрытия инвентаря";
             }
+        }
+
+        private void Recycle(BeachResource source)
+        {
+            feedback.text = inventory.TryRecycle(source)
+                ? (source == BeachResource.PlasticWaste ? "+1 переработанный пластик" : "+1 верёвка")
+                : "Не хватает ресурса — " + BeachInventory.DisplayName(source);
         }
 
         private void OnDisable()
@@ -91,7 +103,7 @@ namespace BeachPrototype
             RectTransform panel = BeachHotbar.CreateRect("Inventory panel", shade);
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = new Vector2(0f, 16f);
-            panel.sizeDelta = new Vector2(468f, 416f);
+            panel.sizeDelta = new Vector2(468f, 536f);
             BeachHotbar.AddImage(panel, new Color32(22, 38, 36, 250));
             BeachHotbar.AddImage(PlaceRect("Header rule", panel, 24f, 64f, 420f, 1f),
                 new Color32(138, 161, 145, 130));
@@ -112,7 +124,11 @@ namespace BeachPrototype
                 row++;
             }
 
-            Text footer = AddLabel("Tab / Esc — закрыть", panel, font, 15, 24f, 374f, 420f, 28f,
+            AddLabel("C    3 пластиковых отхода → 1 пластик\nV    2 пластика → 1 верёвка\nG    2 стеклобоя → 1 верёвка",
+                panel, font, 17, 36f, 364f, 402f, 80f, TextAnchor.MiddleLeft);
+            feedback = AddLabel("", panel, font, 16, 16f, 450f, 436f, 38f, TextAnchor.MiddleCenter);
+            feedback.color = Accent;
+            Text footer = AddLabel("Tab / Esc — закрыть", panel, font, 15, 24f, 492f, 420f, 28f,
                 TextAnchor.MiddleCenter);
             footer.color = Muted;
             overlay.SetActive(false);

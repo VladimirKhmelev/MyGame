@@ -55,7 +55,7 @@ namespace BeachPrototype
 
         private void Update()
         {
-            bool canSwing = !player.GameplayInputBlocked && Cursor.lockState == CursorLockMode.Locked
+            bool canSwing = !player.ToolsBlocked && Cursor.lockState == CursorLockMode.Locked
                 && !(Keyboard.current?.escapeKey.wasPressedThisFrame ?? false)
                 && hotbar.isActiveAndEnabled && hotbar.SelectedTool == BeachHotbar.Tool.Axe;
             if (!canSwing)

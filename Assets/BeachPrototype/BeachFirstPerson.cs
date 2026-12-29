@@ -22,6 +22,9 @@ namespace BeachPrototype
         private int resumedFrame = -1;
 
         internal bool GameplayInputBlocked => gameplayInputBlocked || resumedFrame == Time.frameCount;
+        internal bool Building { get; set; }
+        internal int BuildActionFrame { get; set; } = -1;
+        internal bool ToolsBlocked => GameplayInputBlocked || Building || BuildActionFrame == Time.frameCount;
 
         internal void SetGameplayInputBlocked(bool blocked)
         {
@@ -33,6 +36,8 @@ namespace BeachPrototype
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            if (GetComponent<BeachInventory>() != null && !TryGetComponent<BeachBuilder>(out _))
+                gameObject.AddComponent<BeachBuilder>();
             spawnPosition = transform.position;
             pitch = Mathf.DeltaAngle(0f, view.localEulerAngles.x);
         }
@@ -61,7 +66,7 @@ namespace BeachPrototype
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
 
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && BuildActionFrame != Time.frameCount)
             {
                 SetCursorLock(false);
                 return;
