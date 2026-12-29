@@ -81,6 +81,8 @@ namespace BeachPrototype
 
             BeachInteractiveLitter target = FindTarget();
             hint.enabled = !collecting && target != null;
+            if (hint.enabled)
+                hint.text = target.Resource == BeachResource.Stone ? "ЛКМ — взять камень" : "ЛКМ — подобрать";
             if (!collecting)
             {
                 if (target == null || !(Mouse.current?.leftButton.wasPressedThisFrame ?? false))

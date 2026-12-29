@@ -33,6 +33,7 @@ namespace BeachPrototype
             internal string Name;
             internal Vector3 Position;
             internal Step[] Steps;
+            internal Transform Debris;
             internal int Level;
             internal Text Label;
             internal bool Complete => Level == Steps.Length;
@@ -64,11 +65,17 @@ namespace BeachPrototype
             }
 
             home = new BeachHomestead(sand);
-            home.Paths();
+            home.ScatterStones();
+            var oldPath = home.Paths(true);
+            var path = home.Paths(false);
             Vector3 house = home.Ground(7,-3.4f) + Vector3.up*.03f;
             Vector3 garden = home.Ground(10.85f,-10.15f);
             Vector3 seat = home.Ground(4.5f,-13.1f);
             Transform[] cabin = home.Cottage(house);
+            var ruin = home.Ruin(house);
+            oldPath.SetParent(ruin,true);
+            path.SetParent(cabin[0],true);
+            path.gameObject.SetActive(true);
             Transform[] beds = home.Garden(garden);
             stakes = home.Stakes(seat);
             bench = new GameObject("Shore bench").AddComponent<BeachBench>();
@@ -83,12 +90,13 @@ namespace BeachPrototype
                     new Step("Установить ножки",null,Planks,3,Rope,1),
                     new Step("Собрать каркас"), new Step("Закрепить сиденье и спинку"),
                     new Step("Поставить зонт",home.Parasol(seat),PaperWaste,4,Rope,1) }},
-                new Site { Name="Огород", Position=garden, Steps=new[] {
+                new Site { Name="Огород", Position=garden, Debris=beds[2], Steps=new[] {
                     new Step("Высадить рассаду",beds[0],Planks,1,RecycledPlastic,1),
                     new Step("Подвязать томаты",beds[1],MetalScrap,2,Rope,1) }},
-                new Site { Name="Домик", Position=home.Ground(7,-8), Steps=new[] {
-                    new Step("Собрать навес",cabin[0],Planks,2,Rope,1),
-                    new Step("Вставить окна и украсить фасад",cabin[1],Glass,2,MetalScrap,2) }}
+                new Site { Name="Домик", Position=home.Ground(7,-8), Debris=ruin, Steps=new[] {
+                    new Step("Починить фундамент, дом и настил",cabin[0],Stone,4,Planks,2),
+                    new Step("Собрать навес",cabin[1],MetalScrap,2,Rope,1),
+                    new Step("Вставить окна и украсить фасад",cabin[2],Glass,2,MetalScrap,2) }}
             };
             hint = Label("Island improvements",620,80,18);
             hint.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(0,132);
@@ -151,6 +159,7 @@ namespace BeachPrototype
                     hotbar.ShowMallet(true);
                     strikeUntil = Time.time + .42f;
                     site.Level++;
+                    if (site.Level == 1 && site.Debris) site.Debris.gameObject.SetActive(false);
                     if (step.Model) StartCoroutine(Reveal(step.Model));
                     else if (site.Level == 1)
                     {

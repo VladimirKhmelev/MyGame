@@ -11,9 +11,10 @@ namespace BeachPrototype
     {
         public enum Tool { None, Grabber, Axe }
 
-        private static readonly Tool[] Slots = { Tool.Grabber, Tool.Axe, Tool.None, Tool.None };
+        private readonly Tool[] Slots = { Tool.Grabber, Tool.None, Tool.None, Tool.None };
         private static readonly Key[] SlotKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
-        private static readonly string[] SlotLabels = { "Хваталка", "Топор", "—", "—" };
+        private static readonly string[] SlotLabels = { "Хваталка", "—", "—", "—" };
+        private Text axeLabel;
         private static readonly Color32 ActiveColor = new Color32(239, 213, 144, 255);
         private static readonly Color32 InactiveColor = new Color32(50, 67, 63, 225);
         private static readonly Color32 PanelColor = new Color32(21, 33, 32, 235);
@@ -21,9 +22,9 @@ namespace BeachPrototype
 
         [SerializeField] private Camera viewCamera;
 
-        private readonly Image[] borders = new Image[Slots.Length];
-        private readonly Text[] numbers = new Text[Slots.Length];
-        private readonly GameObject[] models = new GameObject[Slots.Length];
+        private readonly Image[] borders = new Image[SlotLabels.Length];
+        private readonly Text[] numbers = new Text[SlotLabels.Length];
+        private readonly GameObject[] models = new GameObject[SlotLabels.Length];
         private readonly Material[] toolMaterials = new Material[3];
         private GameObject hud;
         private BeachFirstPerson player;
@@ -96,6 +97,13 @@ namespace BeachPrototype
                 SelectSlot((selectedSlot + (wheel > 0f ? -1 : 1) + Slots.Length) % Slots.Length);
         }
 
+        internal void EquipAxe()
+        {
+            Slots[1] = Tool.Axe;
+            axeLabel.text = "Топор";
+            SelectSlot(1);
+        }
+
         private void SelectSlot(int index)
         {
             SetGrabberPose(0f, 0f);
@@ -106,7 +114,7 @@ namespace BeachPrototype
                 borders[i].color = selected ? ActiveColor : InactiveColor;
                 numbers[i].color = selected ? ActiveColor : TextColor;
                 if (models[i] != null)
-                    models[i].SetActive(selected);
+                    models[i].SetActive(selected && Slots[i] != Tool.None);
             }
         }
 
@@ -134,7 +142,7 @@ namespace BeachPrototype
         {
             if (!mallet) return;
             mallet.SetActive(visible);
-            if (models[selectedSlot]) models[selectedSlot].SetActive(!visible);
+            if (models[selectedSlot]) models[selectedSlot].SetActive(!visible && SelectedTool != Tool.None);
             SetAxePose(0, 0);
         }
 
@@ -180,8 +188,9 @@ namespace BeachPrototype
 
                 numbers[i] = AddText("Key", fill, font, (i + 1).ToString(), 13,
                     new Vector2(0f, 0.53f), Vector2.one);
-                AddText("Tool", fill, font, SlotLabels[i], 17,
+                var label = AddText("Tool", fill, font, SlotLabels[i], 17,
                     Vector2.zero, new Vector2(1f, 0.55f));
+                if (i == 1) axeLabel = label;
             }
         }
 
@@ -219,6 +228,9 @@ namespace BeachPrototype
                 new Vector3(0.173f, 0.093f, 0.053f), Quaternion.Euler(0f, -12f, 14f), toolMaterials[0]);
             AddPart(axe, "Cutting edge", new Vector3(-0.145f, 0.123f, 0.060f),
                 new Vector3(0.038f, 0.105f, 0.044f), Quaternion.Euler(0f, -12f, 14f), toolMaterials[2]);
+            for (int i = -1; i <= 1; i++)
+                AddPart(axe, "Lashing", new Vector3(-.052f + i*.014f,.147f + i*.004f,.08f),
+                    new Vector3(.012f,.106f,.084f), Quaternion.Euler(0,-12,14),toolMaterials[1]);
 
             mallet = new GameObject("Building mallet");
             mallet.transform.SetParent(hand, false);

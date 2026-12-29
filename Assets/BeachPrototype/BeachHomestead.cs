@@ -7,7 +7,8 @@ namespace BeachPrototype
     internal sealed class BeachHomestead : System.IDisposable
     {
         private const int Post=0, Timber=1, Pine=2, Cream=3, Sea=4, Blue=5, Tile=6, Coral=7,
-            Glass=8, Leaf=9, Lime=10, Earth=11, Gold=12, Shade=13;
+            Glass=8, Leaf=9, Lime=10, Earth=11, Gold=12, Shade=13, Gray=14, Moss=15, Rock=16;
+        private const int TileSize = 64;
         private readonly Texture2D palette;
         private readonly Material material;
         private readonly MeshCollider sand;
@@ -29,13 +30,25 @@ namespace BeachPrototype
             triangles = mesh.triangles;
             Object.Destroy(source);
             Color32[] colors = {
-                new(100,55,39,255), new(162,91,51,255), new(224,154,86,255), new(255,230,174,255),
-                new(33,155,146,255), new(21,83,92,255), new(182,66,42,255), new(248,115,66,255),
+                new(92,54,38,255), new(153,101,64,255), new(207,151,94,255), new(241,209,152,255),
+                new(67,145,128,255), new(27,78,78,255), new(139,62,46,255), new(215,103,63,255),
                 new(107,207,225,255), new(48,137,68,255), new(163,205,61,255), new(82,48,35,255),
-                new(255,188,42,255), new(33,47,51,255)
+                new(255,188,42,255), new(33,47,51,255), new(126,113,91,255), new(102,116,54,255),
+                new(157,157,150,255)
             };
-            palette = new Texture2D(colors.Length, 1, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            palette.SetPixels32(colors);
+            palette = new Texture2D(colors.Length*TileSize, TileSize, TextureFormat.RGBA32, false);
+            var pixels = new Color32[palette.width*TileSize];
+            for(int y=0;y<TileSize;y++)
+            for(int x=0;x<palette.width;x++)
+            {
+                int id = x/TileSize;
+                float grain = Mathf.PerlinNoise(x*.064f, y*.7f + Mathf.Sin(x*.15f)*.48f);
+                float strength = id<=Cream || id==Gray ? .34f : .10f;
+                Color c = (Color)colors[id] * (1f + strength*(grain-.5f));
+                c.a = 1;
+                pixels[y*palette.width+x] = c;
+            }
+            palette.SetPixels32(pixels);
             palette.Apply(false, true);
             material = new Material(Shader.Find("Universal Render Pipeline/Simple Lit"));
             material.SetTexture("_BaseMap", palette);
@@ -57,7 +70,9 @@ namespace BeachPrototype
             foreach (Vector3 v in cube)
             {
                 vertices.Add(matrix.MultiplyPoint3x4(v));
-                uv.Add(new Vector2((color + .5f) / palette.width, .5f));
+                float u = h>w ? v.y : v.x;
+                float t = d>h && h<=w ? v.z : h>w ? v.x : v.y;
+                uv.Add(new Vector2((color + .5f + .92f*u)*TileSize / palette.width, .5f+.92f*t));
             }
             foreach (int i in triangles) indices.Add(start + i);
         }
@@ -89,7 +104,109 @@ namespace BeachPrototype
             collider.size = size;
         }
 
-        internal void Paths()
+        internal void ScatterStones()
+        {
+            // Share a faceted pebble mesh, but keep one pickup trigger per stone.
+            Vector3 top = new Vector3(.026f,.16f,-.015f);
+            Vector3 Ring(int i, bool upper)
+            {
+                float a = i * Mathf.PI/4;
+                float r = upper ? .74f : 1f;
+                return new Vector3(Mathf.Cos(a)*.19f*r, upper ? .108f : -.035f, Mathf.Sin(a)*.14f*r);
+            }
+            void Face(Vector3 a,Vector3 b,Vector3 c,int color)
+            {
+                int start=vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c);
+                for(int j=0;j<3;j++)
+                {
+                    indices.Add(start+j);
+                    uv.Add(new Vector2((color+.5f)*TileSize/palette.width,.5f));
+                }
+            }
+            for(int i=0;i<8;i++)
+            {
+                int j=(i+1)%8;
+                Face(top,Ring(j,true),Ring(i,true),Rock);
+                Face(Ring(i,false),Ring(i,true),Ring(j,true),Rock);
+                Face(Ring(i,false),Ring(j,true),Ring(j,false),Rock);
+                Face(Vector3.down*.065f,Ring(i,false),Ring(j,false),Gray);
+            }
+            var stone = Bake("Beach stone",Vector3.zero);
+            var trigger = stone.gameObject.AddComponent<BoxCollider>();
+            trigger.center = Vector3.up*.067f;
+            trigger.size = new Vector3(.41f,.21f,.31f);
+            trigger.isTrigger = true;
+            stone.gameObject.AddComponent<BeachInteractiveLitter>().Configure(BeachResource.Stone);
+            int n=0;
+            foreach(var center in new[]{new Vector2(9,-20),new Vector2(5,-19),new Vector2(13,-18),
+                new Vector2(17,-15),new Vector2(-1,-19),new Vector2(-10,-18)})
+            for(int j=0;j<3;j++)
+            {
+                var item = n==0 ? stone : Object.Instantiate(stone,Root);
+                Vector3 p = Ground(center.x+(j-1)*.84f,center.y+Mathf.Sin(n*4f)*.55f);
+                item.SetPositionAndRotation(p, Quaternion.Euler(0,n*137,0));
+                item.localScale=Vector3.one*(1.15f+.17f*Mathf.Cos(n));
+                n++;
+            }
+        }
+
+        private void Weeds(float x,float y,float z,int seed)
+        {
+            for(int i=0;i<8;i++)
+            {
+                float a=seed+i*2.4f;
+                Box(i%3==0?Leaf:Moss,x+.16f*Mathf.Sin(a),y+.14f,z+.16f*Mathf.Cos(a),
+                    .105f,.45f+.16f*Mathf.Sin(a),.045f,0,a*Mathf.Rad2Deg,32+i*4);
+            }
+        }
+
+        internal Transform Ruin(Vector3 origin)
+        {
+            // Broken sill, partial walls, rafters and a collapsed left roof.
+            for(int row=0;row<4;row++)
+            for(int j=-3;j<=3;j++)
+                Box((j+row)%3==0?Rock:Gray,j*.68f,-.16f-row*.33f,0,.66f,.32f,3.8f,j*1.3f);
+            for(int i=-5;i<=5;i++)
+            {
+                Box(Gray,i*.43f,.03f,-.42f,.413f,.13f,4.65f+i*.077f,0,i%3);
+                Box(Post,i*.43f,.62f,1.66f,.41f,1.32f,.11f,i*1.1f);
+            }
+            foreach(int s in new[]{-1,1})
+            {
+                Box(Post,s*2.12f,1.16f,1.64f,.19f,2.48f,.19f,4*s);
+                Box(Gray,s*2.1f,1f,-1.58f,.18f,s<0?2.45f:1.75f,.2f,7*s);
+                for(int i=0;i<7;i++)
+                    Box(i%2==0?Gray:Timber,s*2.13f,.19f+i*.21f,.2f,.15f,.19f,3.22f,0,0,i%3);
+                for(int i=0;i<4;i++)
+                    Box(Gray,s*1.4f,.22f+i*.2f,-1.56f,1.44f,.175f,.12f,i*s*4);
+                Box(Post,s*1.12f,2.84f,1.68f,2.91f,.16f,.2f,-s*31);
+                Box(Gray,s*1.63f,.25f,-2.16f,1.73f,.13f,.37f,s*18,s*24);
+                Box(Post,s*2.12f,-.59f,-2.53f,.21f,1.36f,.25f);
+                Weeds(s*1.85f,.1f,-2.18f,s);
+                Weeds(s*1.36f,-.99f,-3.22f,s+7);
+            }
+            Box(Post,-1.08f,2.57f,-1.59f,2.84f,.22f,.19f,23);
+            Box(Post,.67f,1.42f,-1.55f,.21f,3.47f,.2f,25);
+            Box(Post,.03f,3.21f,.05f,.19f,.17f,3.84f,0,0,-8);
+            for(int i=0;i<7;i++)
+                Box(i%2==0?Tile:Gray,-2.27f+i*.29f,2.32f+i*.154f,.44f,.34f,.13f,
+                    i%3==0?2.37f:3.58f,28,0,-7);
+            for(int i=0;i<5;i++)
+                Box(Gray,.28f*i-.53f,-.5f,-3.37f,.24f,.11f,2.24f,0,i*5-9,-31);
+            for(int i=0;i<13;i++)
+            {
+                float x=(i%2==0?1:-1)*(1.12f+.25f*(i%5));
+                Box(i%3==0?Rock:Gray,x,-.97f,-3.36f-.43f*Mathf.Sin(i*2),.49f,.31f,.42f,i*19,i*37);
+            }
+            Box(Sea,-1.26f,.76f,-1.91f,.68f,1.33f,.08f,-24,0,-12);
+            Box(Tile,.98f,.54f,-2.11f,1.56f,.09f,.76f,-23,14);
+            Transform ruin=Bake("Storm ruins",origin);
+            Solid(ruin,new(0,.35f,-.38f),new(4.62f,3.6f,4.58f));
+            return ruin;
+        }
+
+        internal Transform Paths(bool broken)
         {
             // Sink each sleeper along the local slope. The existing sand handles walking.
             void Walk(Vector2 a, Vector2 b, int steps, float width)
@@ -98,13 +215,14 @@ namespace BeachPrototype
                 float angle = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
                 for (int i=0; i<steps; i++)
                 {
+                    if (broken && i%4==1) continue;
                     Vector2 p = Vector2.Lerp(a,b,(i+.5f)/steps);
                     float slope = Ground(p.x+dir.x*.15f,p.y+dir.y*.15f).y - Ground(p.x-dir.x*.15f,p.y-dir.y*.15f).y;
                     Vector2 edge = new Vector2(dir.y,-dir.x) * (width*.5f);
                     float cross = Ground(p.x+edge.x,p.y+edge.y).y - Ground(p.x-edge.x,p.y-edge.y).y;
-                    Box(i%4==0 ? Timber : Pine,p.x,Ground(p.x,p.y).y-.037f,p.y,
-                        width+.085f*Mathf.Cos(i*4),.18f,.265f,Mathf.Atan(cross/width)*Mathf.Rad2Deg,
-                        angle+Mathf.Sin(i*2)*4,-Mathf.Atan(slope/.3f)*Mathf.Rad2Deg);
+                    Box(broken ? Gray : i%4==0 ? Timber : Pine,p.x,Ground(p.x,p.y).y-.037f,p.y,
+                        width+(broken?.32f:.085f)*Mathf.Cos(i*4),.18f,.265f,Mathf.Atan(cross/width)*Mathf.Rad2Deg,
+                        angle+Mathf.Sin(i*2)*(broken?22:4),-Mathf.Atan(slope/.3f)*Mathf.Rad2Deg);
                 }
             }
             Walk(new(7.7f,-19.9f),new(6.6f,-14),17,1.12f);
@@ -118,7 +236,7 @@ namespace BeachPrototype
                 Box(Sea,p.x,p.y+.97f,p.z,.37f,.25f,.07f);
                 Box(Gold,p.x,p.y+.98f,p.z-.045f,.09f,.09f,.02f,45);
             }
-            Bake("Driftwood walk",Vector3.zero);
+            return Bake(broken?"Broken walk":"Driftwood walk",Vector3.zero,broken);
         }
 
         internal Transform[] Cottage(Vector3 origin)
@@ -159,7 +277,19 @@ namespace BeachPrototype
                 Box(Cream,s*1.35f,3.10f,-2.2f,3.17f,.17f,.15f,-s*30);
             }
             Box(Tile,0,3.99f,0,.3f,.23f,4.56f);
-            Bake("Gables and shutters",origin);
+            foreach(int side in new[]{-1,1})
+            {
+                for(int j=0;j<7;j++)
+                    Box(j%2==0?Rock:Gray,side*1.74f,-.27f-j*.16f,-3.09f,1.42f,.15f,.12f);
+                for(int j=0;j<3;j++)
+                    Box(Post,side*1.63f,.38f+j*.14f,-1.81f,1.12f,.038f,.04f);
+                Box(Post,side*.62f,1.1f,-1.87f,.1f,2.2f,.14f);
+                Box(Timber,side*1.85f,.2f,-2.61f,.48f,.4f,.48f);
+                Weeds(side*1.85f,.45f,-2.61f,side);
+                Box(Gold,side*1.85f,.79f,-2.6f,.17f,.17f,.17f,40);
+            }
+            Box(Post,0,2.18f,-1.87f,1.4f,.13f,.14f);
+            Bake("Gables and shutters",origin).SetParent(cabin,true);
             foreach(int s in new[]{-1,1})
             {
                 Box(Sea,s*2.28f,1.12f,-2.96f,.15f,2.32f,.15f);
@@ -174,8 +304,35 @@ namespace BeachPrototype
                 Box(color,j*.345f,2.08f,-3.38f,.346f,.18f,.08f);
             }
             Transform porch=Bake("Striped veranda",origin,false);
+            // A sagging line of brass lanterns and planted borders appear with the windows.
+            for(int j=-7;j<=7;j++)
+            {
+                float x=j*.31f;
+                float y=2.74f+.086f*x*x;
+                Box(Post,x,y,-2.28f,.33f,.027f,.026f,Mathf.Atan(.172f*x)*Mathf.Rad2Deg);
+                if(j%2==0)
+                {
+                    Box(Post,x,y-.075f,-2.28f,.022f,.16f,.022f);
+                    Box(Gold,x,y-.2f,-2.28f,.143f,.17f,.143f,0,45);
+                    Box(Tile,x,y-.115f,-2.28f,.18f,.05f,.18f,0,45);
+                }
+            }
             foreach(int s in new[]{-1,1})
             {
+                for(int i=0;i<7;i++)
+                {
+                    float xf=s*(1.16f+.28f*i);
+                    float zf=-3.68f+.11f*Mathf.Cos(i*2);
+                    float yf=Ground(origin.x+xf,origin.z+zf).y-origin.y;
+                    Box(i%3==0?Gray:Rock,xf,yf+.05f,zf-.29f,.30f,.22f,.33f,8*i,14*i);
+                    Weeds(xf,yf+.04f,zf,i);
+                    for(int j=0;j<3;j++)
+                    {
+                        float yb=yf+.42f+.18f*Mathf.Sin(i+j*3);
+                        Box(Leaf,xf+j*.07f,(yb+yf)/2,zf+j*.14f,.041f,yb-yf,.041f);
+                        Box(j==0?Gold:Coral,xf+j*.07f,yb,zf+j*.14f,.157f,.135f,.15f,i*32,42);
+                    }
+                }
                 Solid(porch,new(s*1.73f,.45f,-2.96f),new(1.35f,.9f,.17f));
                 float x=s*1.41f;
                 Box(Glass,x,1.37f,-1.93f,.96f,.98f,.055f);
@@ -189,7 +346,8 @@ namespace BeachPrototype
                     Box(j%2==0? Coral:Gold,x+j*.19f,.97f,-2,.13f,.12f,.13f,45);
                 }
             }
-            return new[]{porch,Bake("Seaglass windows",origin,false)};
+            cabin.gameObject.SetActive(false);
+            return new[]{cabin,porch,Bake("Seaglass windows",origin,false)};
         }
 
         internal Transform[] Garden(Vector3 origin)
@@ -226,7 +384,11 @@ namespace BeachPrototype
                 }
             }
             Box(Timber,0,1.46f,.52f,2.36f,.076f,.07f);
-            return new[]{sprouts,Bake("Tomato trellis",origin,false)};
+            Transform trellis=Bake("Tomato trellis",origin,false);
+            for(int i=-3;i<=3;i++) Weeds(i*.32f,.22f,.33f*Mathf.Cos(i*4),i);
+            Box(Gray,.28f,.45f,-.23f,1.9f,.12f,.26f,8,19);
+            Box(Gray,-.42f,.43f,.12f,1.4f,.11f,.22f,-11,-31);
+            return new[]{sprouts,trellis,Bake("Overgrown bed",origin)};
         }
 
         internal Transform Parasol(Vector3 origin)
@@ -250,7 +412,7 @@ namespace BeachPrototype
                 for(int j=0;j<6;j++)
                 {
                     indices.Add(start+j);
-                    uv.Add(new Vector2((color+.5f)/palette.width,.5f));
+                    uv.Add(new Vector2((color+.5f)*TileSize/palette.width,.5f));
                 }
             }
             for(int i=0;i<12;i++)
@@ -272,7 +434,9 @@ namespace BeachPrototype
                 Box(Timber,s*.91f,.17f,0,.09f,.64f,.09f);
                 Box(Sea,s*.91f,.42f,0,.12f,.1f,.12f);
             }
-            Box(Cream,0,.36f,0,1.86f,.03f,.03f);
+            Box(Gray,-.48f,.29f,0,1.07f,.09f,.39f,-12);
+            Box(Gray,.52f,.22f,0,.93f,.09f,.38f,19);
+            Weeds(.3f,0,.1f,11);
             Box(Sea,0,.37f,0,.47f,.29f,.06f);
             Box(Gold,0,.37f,-.04f,.19f,.05f,.02f);
             Box(Gold,0,.37f,-.04f,.05f,.19f,.02f);

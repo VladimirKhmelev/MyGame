@@ -12,7 +12,8 @@ namespace BeachPrototype
         PaperWaste = 3,
         RecycledPlastic = 4,
         Rope = 5,
-        Planks = 6
+        Planks = 6,
+        Stone = 7
     }
 
     [DisallowMultipleComponent]
@@ -33,8 +34,18 @@ namespace BeachPrototype
             BeachResource.RecycledPlastic => "Переработанный пластик",
             BeachResource.Rope => "Верёвка",
             BeachResource.Planks => "Доски",
+            BeachResource.Stone => "Камни",
             _ => resource.ToString()
         };
+
+        public bool HasAxe { get; private set; }
+
+        internal bool TryCraftAxe()
+        {
+            if (HasAxe || !TrySpend(BeachResource.Stone, 3, BeachResource.Rope, 1)) return false;
+            HasAxe = true;
+            return true;
+        }
 
         internal bool TrySpend(BeachResource first, int amount, BeachResource second, int extra)
         {

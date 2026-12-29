@@ -7,6 +7,7 @@ namespace BeachPrototype
     public sealed class BeachInteractiveLitter : MonoBehaviour
     {
         [SerializeField] private BeachResource resource;
+        internal BeachResource Resource => resource;
 
         public void Configure(BeachResource value) => resource = value;
 
